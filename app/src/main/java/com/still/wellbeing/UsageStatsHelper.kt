@@ -14,9 +14,31 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 object UsageStatsHelper {
+
+    private data class AppMeta(
+        val packageName: String,
+        val name: String,
+        val code: String,
+        val defaultCategory: String
+    )
+
+    private const val CACHE_TTL_MS = 5L * 60L * 1000L
+    private const val MAX_SINGLE_SESSION_MS = 4L * 60L * 60L * 1000L
+    private const val ONE_WEEK_MS = 7L * 24L * 60L * 60L * 1000L
+
+    @Volatile
+    private var cachedAppMap: Map<String, AppMeta> = emptyMap()
+
+    @Volatile
+    private var cachedSortedApps: List<AppMeta> = emptyList()
+
+    @Volatile
+    private var cacheTimestampMs: Long = 0L
 
     private val PRODUCTIVE_KEYWORDS = listOf(
         "notion", "kindle", "github", "docs", "sheets", "slides", "drive",
@@ -60,38 +82,6 @@ object UsageStatsHelper {
         return fmt.format(Date())
     }
 
-    private fun getHomeLauncherPackages(pm: PackageManager): Set<String> {
-        val intent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_HOME)
-        }
-        return try {
-            pm.queryIntentActivities(intent, 0)
-                .mapNotNull { it.activityInfo?.packageName }
-                .toSet()
-        } catch (_: Exception) {
-            emptySet()
-        }
-    }
-
-    private fun isUserVisibleApp(pm: PackageManager, pkg: String, ignored: Set<String>): Boolean {
-        if (pkg in ignored) return false
-        if (pkg == "com.android.systemui" || pkg == "android") return false
-        return try {
-            pm.getLaunchIntentForPackage(pkg) != null
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private fun getAppDisplayName(pm: PackageManager, pkg: String): String {
-        return try {
-            val info = pm.getApplicationInfo(pkg, 0)
-            pm.getApplicationLabel(info).toString().trim().ifEmpty { pkg }
-        } catch (_: Exception) {
-            pkg.substringAfterLast('.')
-        }
-    }
-
     private fun makeAppCode(name: String): String {
         val clean = name.replace(Regex("[^A-Za-z0-9 ]"), "").trim()
         val parts = clean.split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -110,83 +100,92 @@ object UsageStatsHelper {
         return "N"
     }
 
+    private fun getHomeLauncherPackages(pm: PackageManager): Set<String> {
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+        }
+        return try {
+            pm.queryIntentActivities(intent, 0)
+                .mapNotNull { it.activityInfo?.packageName }
+                .toSet()
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    @Synchronized
+    private fun getInstalledAppCache(context: Context): Pair<Map<String, AppMeta>, List<AppMeta>> {
+        val now = System.currentTimeMillis()
+        if (cachedAppMap.isNotEmpty() && (now - cacheTimestampMs) < CACHE_TTL_MS) {
+            return cachedAppMap to cachedSortedApps
+        }
+
+        val pm = context.packageManager
+        val ignored = getHomeLauncherPackages(pm) + context.packageName + "com.android.systemui" + "android"
+        val map = HashMap<String, AppMeta>(128)
+
+        try {
+            val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val resolveInfos = pm.queryIntentActivities(mainIntent, 0)
+            for (ri in resolveInfos) {
+                val pkg = ri.activityInfo?.packageName ?: continue
+                if (pkg in ignored || map.containsKey(pkg)) continue
+                val name = ri.loadLabel(pm).toString().trim().ifEmpty { pkg.substringAfterLast('.') }
+                map[pkg] = AppMeta(
+                    packageName = pkg,
+                    name = name,
+                    code = makeAppCode(name),
+                    defaultCategory = defaultCategory(pkg, name)
+                )
+            }
+        } catch (_: Exception) {
+        }
+
+        val sorted = map.values.sortedBy { it.name.lowercase(Locale.US) }
+        cachedAppMap = map
+        cachedSortedApps = sorted
+        cacheTimestampMs = now
+        return map to sorted
+    }
+
+    private fun overlapMs(startA: Long, endA: Long, startB: Long, endB: Long): Long {
+        val s = max(startA, startB)
+        val e = min(endA, endB)
+        return if (e > s) e - s else 0L
+    }
+
     @Suppress("DEPRECATION")
-    private fun queryForegroundMsByEvents(
-        usm: UsageStatsManager,
-        startTime: Long,
-        endTime: Long,
-        pm: PackageManager,
-        ignored: Set<String>
-    ): Map<String, Long> {
-        val totals = mutableMapOf<String, Long>()
-        val activeStart = mutableMapOf<String, Long>()
-        val maxSingleSessionMs = 4L * 60L * 60L * 1000L
-
-        val events = usm.queryEvents(startTime, endTime) ?: return totals
-        val event = UsageEvents.Event()
-
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            val pkg = event.packageName ?: continue
-            if (!isUserVisibleApp(pm, pkg, ignored)) continue
-
-            when (event.eventType) {
-                UsageEvents.Event.MOVE_TO_FOREGROUND -> {
-                    activeStart[pkg] = event.timeStamp
-                }
-                UsageEvents.Event.MOVE_TO_BACKGROUND -> {
-                    val started = activeStart.remove(pkg)
-                    if (started != null && event.timeStamp >= started) {
-                        val delta = (event.timeStamp - started).coerceAtMost(maxSingleSessionMs)
-                        totals[pkg] = (totals[pkg] ?: 0L) + delta
-                    }
-                }
-            }
-        }
-
-        for ((pkg, started) in activeStart) {
-            if (endTime > started) {
-                val delta = (endTime - started).coerceAtMost(maxSingleSessionMs)
-                totals[pkg] = (totals[pkg] ?: 0L) + delta
-            }
-        }
-
-        return totals
-    }
-
-    private fun summarizeCategories(
-        usageMs: Map<String, Long>,
-        pm: PackageManager,
-        categoryOverrides: Map<String, String>
-    ): Triple<Int, Int, Int> {
-        var prod = 0L
-        var neut = 0L
-        var unprod = 0L
-
-        for ((pkg, ms) in usageMs) {
-            val mins = (ms / 60000.0).roundToInt()
-            if (mins <= 0) continue
-            val name = getAppDisplayName(pm, pkg)
-            val cat = categoryOverrides[pkg] ?: defaultCategory(pkg, name)
-            when (cat) {
-                "P" -> prod += mins
-                "U" -> unprod += mins
-                else -> neut += mins
-            }
-        }
-        return Triple(prod.toInt(), neut.toInt(), unprod.toInt())
-    }
-
     fun getRealUsagePayloadJson(context: Context, savedCategoriesJson: String): String {
         val result = JSONObject()
         val hasPerm = hasUsageStatsPermission(context)
         result.put("hasPermission", hasPerm)
         result.put("dateLabel", getTodayDateLabel())
 
-        val pm = context.packageManager
-        val ignored = getHomeLauncherPackages(pm) + context.packageName
+        val (appMap, sortedApps) = getInstalledAppCache(context)
 
-        val categoryOverrides = mutableMapOf<String, String>()
+        val installedArray = JSONArray()
+        for (meta in sortedApps) {
+            installedArray.put(JSONObject().apply {
+                put("packageName", meta.packageName)
+                put("name", meta.name)
+                put("code", meta.code)
+            })
+        }
+        result.put("installedApps", installedArray)
+
+        if (!hasPerm) {
+            return result.toString()
+        }
+
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+        if (usm == null) {
+            result.put("hasPermission", false)
+            return result.toString()
+        }
+
+        val categoryOverrides = HashMap<String, String>()
         try {
             if (savedCategoriesJson.isNotBlank()) {
                 val obj = JSONObject(savedCategoriesJson)
@@ -202,42 +201,7 @@ object UsageStatsHelper {
         } catch (_: Exception) {
         }
 
-        val installedList = mutableListOf<Triple<String, String, String>>()
-        try {
-            val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }
-            val resolveInfos = pm.queryIntentActivities(mainIntent, 0)
-            val seen = mutableSetOf<String>()
-            for (ri in resolveInfos) {
-                val pkg = ri.activityInfo?.packageName ?: continue
-                if (pkg in ignored || !seen.add(pkg)) continue
-                val name = ri.loadLabel(pm).toString().trim().ifEmpty { pkg }
-                installedList.add(Triple(pkg, name, makeAppCode(name)))
-            }
-            installedList.sortBy { it.second.lowercase(Locale.US) }
-        } catch (_: Exception) {
-        }
-
-        val installedArray = JSONArray()
-        for ((pkg, name, code) in installedList) {
-            installedArray.put(JSONObject().apply {
-                put("packageName", pkg)
-                put("name", name)
-                put("code", code)
-            })
-        }
-        result.put("installedApps", installedArray)
-
-        if (!hasPerm) {
-            return result.toString()
-        }
-
-        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-        if (usm == null) {
-            result.put("hasPermission", false)
-            return result.toString()
-        }
+        fun categoryOf(meta: AppMeta): String = categoryOverrides[meta.packageName] ?: meta.defaultCategory
 
         val now = System.currentTimeMillis()
         val startOfTodayCal = Calendar.getInstance().apply {
@@ -248,84 +212,157 @@ object UsageStatsHelper {
         }
         val startOfToday = startOfTodayCal.timeInMillis
 
-        val todayUsageMs = queryForegroundMsByEvents(usm, startOfToday, now, pm, ignored)
+        // Precompute 7-day boundaries (index 0 = 6 days ago ... index 6 = today)
+        val dayStarts = LongArray(7)
+        val dayEnds = LongArray(7)
+        val d7Labels = JSONArray()
+        val dayFmt = SimpleDateFormat("EEE", Locale.getDefault())
+        for (idx in 0..6) {
+            val daysAgo = 6 - idx
+            val cal = (startOfTodayCal.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, -daysAgo)
+            }
+            dayStarts[idx] = cal.timeInMillis
+            dayEnds[idx] = if (daysAgo == 0) {
+                now
+            } else {
+                (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
+            }
+            d7Labels.put(dayFmt.format(Date(dayStarts[idx])))
+        }
+
+        // Precompute Today's 5 hourly bucket boundaries: 0-6, 6-12, 12-16, 16-20, 20-24
+        val hourBounds = intArrayOf(0, 6, 12, 16, 20, 24)
+        val bucketStarts = LongArray(5)
+        val bucketEnds = LongArray(5)
+        for (b in 0..4) {
+            bucketStarts[b] = (startOfTodayCal.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, hourBounds[b])
+            }.timeInMillis
+            bucketEnds[b] = (startOfTodayCal.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, hourBounds[b + 1])
+            }.timeInMillis.coerceAtMost(now)
+        }
+
+        val todayAppMs = HashMap<String, Long>(64)
+        val bucketP = LongArray(5)
+        val bucketN = LongArray(5)
+        val bucketU = LongArray(5)
+        val dayP = LongArray(7)
+        val dayN = LongArray(7)
+        val dayU = LongArray(7)
+
+        fun recordSession(meta: AppMeta, rawStart: Long, rawEnd: Long) {
+            if (rawEnd <= rawStart) return
+            val end = min(rawEnd, rawStart + MAX_SINGLE_SESSION_MS)
+            val cat = categoryOf(meta)
+
+            // Accumulate into 7-day buckets
+            for (d in 0..6) {
+                if (end <= dayStarts[d] || rawStart >= dayEnds[d]) continue
+                val ov = overlapMs(rawStart, end, dayStarts[d], dayEnds[d])
+                if (ov > 0L) {
+                    when (cat) {
+                        "P" -> dayP[d] += ov
+                        "U" -> dayU[d] += ov
+                        else -> dayN[d] += ov
+                    }
+                }
+            }
+
+            // Accumulate into Today per-app & hourly buckets
+            if (end > startOfToday) {
+                val todayOv = overlapMs(rawStart, end, startOfToday, now)
+                if (todayOv > 0L) {
+                    todayAppMs[meta.packageName] = (todayAppMs[meta.packageName] ?: 0L) + todayOv
+                    for (b in 0..4) {
+                        if (end <= bucketStarts[b] || rawStart >= bucketEnds[b]) continue
+                        val bOv = overlapMs(rawStart, end, bucketStarts[b], bucketEnds[b])
+                        if (bOv > 0L) {
+                            when (cat) {
+                                "P" -> bucketP[b] += bOv
+                                "U" -> bucketU[b] += bOv
+                                else -> bucketN[b] += bOv
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Single-pass queryEvents across the last 7 days (replaces 12 separate queries)
+        val activeStart = HashMap<String, Long>(16)
+        val events = usm.queryEvents(dayStarts[0], now)
+        if (events != null) {
+            val event = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                val pkg = event.packageName ?: continue
+                val meta = appMap[pkg] ?: continue
+
+                when (event.eventType) {
+                    UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                        activeStart[pkg] = event.timeStamp
+                    }
+                    UsageEvents.Event.MOVE_TO_BACKGROUND -> {
+                        val started = activeStart.remove(pkg)
+                        if (started != null && event.timeStamp >= started) {
+                            recordSession(meta, started, event.timeStamp)
+                        }
+                    }
+                }
+            }
+        }
+        for ((pkg, started) in activeStart) {
+            val meta = appMap[pkg] ?: continue
+            if (now > started) {
+                recordSession(meta, started, now)
+            }
+        }
+
+        // Build todayApps JSON array
         val todayApps = JSONArray()
-        todayUsageMs.entries
-            .map { (pkg, ms) -> Pair(pkg, (ms / 60000.0).roundToInt()) }
-            .filter { it.second >= 1 }
+        todayAppMs.entries
+            .mapNotNull { (pkg, ms) ->
+                val mins = (ms / 60000.0).roundToInt()
+                val meta = appMap[pkg]
+                if (mins >= 1 && meta != null) meta to mins else null
+            }
             .sortedByDescending { it.second }
-            .forEach { (pkg, mins) ->
-                val name = getAppDisplayName(pm, pkg)
-                val cat = categoryOverrides[pkg] ?: defaultCategory(pkg, name)
+            .forEach { (meta, mins) ->
                 todayApps.put(JSONObject().apply {
-                    put("id", pkg)
-                    put("packageName", pkg)
-                    put("name", name)
-                    put("code", makeAppCode(name))
+                    put("id", meta.packageName)
+                    put("packageName", meta.packageName)
+                    put("name", meta.name)
+                    put("code", meta.code)
                     put("minutesToday", mins)
-                    put("category", cat)
+                    put("category", categoryOf(meta))
                 })
             }
         result.put("todayApps", todayApps)
 
+        // Build charts JSON
         val charts = JSONObject()
 
-        val todayLabels = JSONArray(listOf("6a", "12p", "4p", "8p", "Now"))
         val todayBuckets = JSONArray()
-        val hourBounds = listOf(0 to 6, 6 to 12, 12 to 16, 16 to 20, 20 to 24)
-        for ((hStart, hEnd) in hourBounds) {
-            val bStart = (startOfTodayCal.clone() as Calendar).apply {
-                set(Calendar.HOUR_OF_DAY, hStart)
-            }.timeInMillis
-            val bEnd = (startOfTodayCal.clone() as Calendar).apply {
-                set(Calendar.HOUR_OF_DAY, hEnd)
-            }.timeInMillis.coerceAtMost(now)
-
-            if (bStart < now && bEnd > bStart) {
-                val map = queryForegroundMsByEvents(usm, bStart, bEnd, pm, ignored)
-                val (p, n, u) = summarizeCategories(map, pm, categoryOverrides)
-                todayBuckets.put(JSONObject().apply {
-                    put("p", p)
-                    put("n", n)
-                    put("u", u)
-                })
-            } else {
-                todayBuckets.put(JSONObject().apply {
-                    put("p", 0); put("n", 0); put("u", 0)
-                })
-            }
+        for (b in 0..4) {
+            todayBuckets.put(JSONObject().apply {
+                put("p", (bucketP[b] / 60000.0).roundToInt())
+                put("n", (bucketN[b] / 60000.0).roundToInt())
+                put("u", (bucketU[b] / 60000.0).roundToInt())
+            })
         }
         charts.put("today", JSONObject().apply {
-            put("labels", todayLabels)
+            put("labels", JSONArray(listOf("6a", "12p", "4p", "8p", "Now")))
             put("data", todayBuckets)
         })
 
-        val dayFmt = SimpleDateFormat("EEE", Locale.getDefault())
-        val d7Labels = JSONArray()
         val d7Data = JSONArray()
-        for (daysAgo in 6 downTo 0) {
-            val dayStartCal = (startOfTodayCal.clone() as Calendar).apply {
-                add(Calendar.DAY_OF_YEAR, -daysAgo)
-            }
-            val dayStart = dayStartCal.timeInMillis
-            val dayEnd = if (daysAgo == 0) {
-                now
-            } else {
-                (dayStartCal.clone() as Calendar).apply {
-                    add(Calendar.DAY_OF_YEAR, 1)
-                }.timeInMillis
-            }
-            d7Labels.put(dayFmt.format(Date(dayStart)))
-            val dayMap = if (daysAgo == 0) {
-                todayUsageMs
-            } else {
-                queryForegroundMsByEvents(usm, dayStart, dayEnd, pm, ignored)
-            }
-            val (p, n, u) = summarizeCategories(dayMap, pm, categoryOverrides)
+        for (d in 0..6) {
             d7Data.put(JSONObject().apply {
-                put("p", p)
-                put("n", n)
-                put("u", u)
+                put("p", (dayP[d] / 60000.0).roundToInt())
+                put("n", (dayN[d] / 60000.0).roundToInt())
+                put("u", (dayU[d] / 60000.0).roundToInt())
             })
         }
         charts.put("7d", JSONObject().apply {
@@ -333,34 +370,38 @@ object UsageStatsHelper {
             put("data", d7Data)
         })
 
-        val d30Labels = JSONArray(listOf("W1", "W2", "W3", "W4"))
+        // Single queryUsageStats call for 28-day (4-week) summary
+        val startOf28DaysAgo = (startOfTodayCal.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_YEAR, -27)
+        }.timeInMillis
+        val weekP = LongArray(4)
+        val weekN = LongArray(4)
+        val weekU = LongArray(4)
+
+        val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startOf28DaysAgo, now)
+        stats?.forEach { st ->
+            val ms = st.totalTimeInForeground
+            if (ms <= 0L) return@forEach
+            val meta = appMap[st.packageName] ?: return@forEach
+            val refTs = if (st.lastTimeUsed > startOf28DaysAgo) st.lastTimeUsed else st.firstTimeStamp
+            val wIdx = (((refTs - startOf28DaysAgo) / ONE_WEEK_MS).toInt()).coerceIn(0, 3)
+            when (categoryOf(meta)) {
+                "P" -> weekP[wIdx] += ms
+                "U" -> weekU[wIdx] += ms
+                else -> weekN[wIdx] += ms
+            }
+        }
+
         val d30Data = JSONArray()
-        for (weekIdx in 3 downTo 0) {
-            val wEndCal = (startOfTodayCal.clone() as Calendar).apply {
-                add(Calendar.DAY_OF_YEAR, -(weekIdx * 7) + 1)
-            }
-            val wStartCal = (wEndCal.clone() as Calendar).apply {
-                add(Calendar.DAY_OF_YEAR, -7)
-            }
-            val wStart = wStartCal.timeInMillis
-            val wEnd = wEndCal.timeInMillis.coerceAtMost(now)
-            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, wStart, wEnd)
-            val agg = mutableMapOf<String, Long>()
-            stats?.forEach { st ->
-                val pkg = st.packageName ?: return@forEach
-                if (st.totalTimeInForeground > 0 && isUserVisibleApp(pm, pkg, ignored)) {
-                    agg[pkg] = (agg[pkg] ?: 0L) + st.totalTimeInForeground
-                }
-            }
-            val (p, n, u) = summarizeCategories(agg, pm, categoryOverrides)
+        for (w in 0..3) {
             d30Data.put(JSONObject().apply {
-                put("p", p)
-                put("n", n)
-                put("u", u)
+                put("p", (weekP[w] / 60000.0).roundToInt())
+                put("n", (weekN[w] / 60000.0).roundToInt())
+                put("u", (weekU[w] / 60000.0).roundToInt())
             })
         }
         charts.put("30d", JSONObject().apply {
-            put("labels", d30Labels)
+            put("labels", JSONArray(listOf("W1", "W2", "W3", "W4")))
             put("data", d30Data)
         })
 

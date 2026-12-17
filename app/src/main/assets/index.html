@@ -264,8 +264,10 @@
     };
 
     // =========================================================
-    // PERSISTENCE & NATIVE BRIDGE SYNC
+    // PERSISTENCE & NATIVE BRIDGE SYNC (ASYNC + CACHED)
     // =========================================================
+    let isFetchingUsage = false;
+
     function persistState() {
       const todayKey = new Date().toISOString().slice(0, 10);
       const payload = JSON.stringify({
@@ -289,6 +291,11 @@
           armed: state.strict.armed,
           unlockMode: state.strict.unlockMode,
         },
+        cachedRealData: state.usingRealData ? {
+          apps: state.apps,
+          realCharts: state.realCharts,
+          installedApps: state.installedApps,
+        } : null,
       });
       try {
         if (hasNative()) {
@@ -312,6 +319,15 @@
         if (saved.savedDate === todayKey) {
           if (typeof saved.focusMinutesToday === 'number') state.focusMinutesToday = saved.focusMinutesToday;
           if (typeof saved.reclaimedMinutesToday === 'number') state.reclaimedMinutesToday = saved.reclaimedMinutesToday;
+          if (saved.cachedRealData && Array.isArray(saved.cachedRealData.apps)) {
+            state.apps = saved.cachedRealData.apps;
+            state.realCharts = saved.cachedRealData.realCharts || null;
+            if (Array.isArray(saved.cachedRealData.installedApps)) {
+              state.installedApps = saved.cachedRealData.installedApps;
+            }
+            state.usingRealData = true;
+            state.hasUsagePerm = true;
+          }
         }
         if (saved.categoryMap && typeof saved.categoryMap === 'object') state.categoryMap = saved.categoryMap;
         if (Array.isArray(saved.shorts)) state.shorts = saved.shorts;
@@ -322,6 +338,7 @@
           state.strict.armed = !!saved.strict.armed;
           if (saved.strict.unlockMode) state.strict.unlockMode = saved.strict.unlockMode;
         }
+        syncLimitsWithRealUsage();
       } catch (e) {}
     }
 
@@ -338,6 +355,43 @@
         }
       });
     }
+
+    function applyUsagePayload(payload) {
+      if (!payload) return;
+      if (payload.dateLabel) {
+        document.getElementById('header-date').textContent = payload.dateLabel;
+      }
+      if (Array.isArray(payload.installedApps) && payload.installedApps.length > 0) {
+        state.installedApps = payload.installedApps;
+      }
+      if (payload.hasPermission) {
+        state.hasUsagePerm = true;
+        state.usingRealData = true;
+        state.apps = Array.isArray(payload.todayApps) ? payload.todayApps : [];
+        if (payload.charts) state.realCharts = payload.charts;
+        syncLimitsWithRealUsage();
+        persistState();
+      } else {
+        state.hasUsagePerm = false;
+        state.usingRealData = false;
+      }
+
+      updateHeaderAndNav();
+      renderMain();
+      if (!document.getElementById('settings-overlay').classList.contains('hidden')) {
+        renderSettings();
+      }
+    }
+
+    window.onAndroidUsageData = function(rawJson) {
+      isFetchingUsage = false;
+      try {
+        const payload = JSON.parse(rawJson);
+        applyUsagePayload(payload);
+      } catch (e) {
+        console.error('Failed to parse async usage payload:', e);
+      }
+    };
 
     function refreshFromAndroid() {
       if (!hasNative()) {
@@ -356,32 +410,21 @@
         });
         state.hasUsagePerm = !!perms.usage;
 
-        const payload = JSON.parse(
-          window.AndroidBridge.getRealUsageDataJson(JSON.stringify(state.categoryMap))
-        );
-
-        if (Array.isArray(payload.installedApps) && payload.installedApps.length > 0) {
-          state.installedApps = payload.installedApps;
-        }
-
-        if (payload.hasPermission) {
-          state.hasUsagePerm = true;
-          state.usingRealData = true;
-          state.apps = Array.isArray(payload.todayApps) ? payload.todayApps : [];
-          if (payload.charts) state.realCharts = payload.charts;
-          syncLimitsWithRealUsage();
-        } else {
-          state.hasUsagePerm = false;
-          state.usingRealData = false;
+        if (!isFetchingUsage) {
+          isFetchingUsage = true;
+          if (typeof window.AndroidBridge.requestRealUsageDataAsync === 'function') {
+            window.AndroidBridge.requestRealUsageDataAsync(JSON.stringify(state.categoryMap));
+          } else {
+            const payload = JSON.parse(
+              window.AndroidBridge.getRealUsageDataJson(JSON.stringify(state.categoryMap))
+            );
+            isFetchingUsage = false;
+            applyUsagePayload(payload);
+          }
         }
       } catch (e) {
+        isFetchingUsage = false;
         console.error('Bridge sync failed:', e);
-      }
-
-      updateHeaderAndNav();
-      renderMain();
-      if (!document.getElementById('settings-overlay').classList.contains('hidden')) {
-        renderSettings();
       }
     }
 

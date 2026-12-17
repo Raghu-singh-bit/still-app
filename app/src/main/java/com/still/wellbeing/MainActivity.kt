@@ -14,6 +14,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var bridge: AndroidBridge
+    private var isFirstResume = true
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,9 +45,11 @@ class MainActivity : AppCompatActivity() {
 
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
-            addJavascriptInterface(AndroidBridge(this@MainActivity), "AndroidBridge")
-            loadUrl("file:///android_asset/index.html")
         }
+
+        bridge = AndroidBridge(this, webView)
+        webView.addJavascriptInterface(bridge, "AndroidBridge")
+        webView.loadUrl("file:///android_asset/index.html")
 
         setContentView(webView)
 
@@ -64,6 +68,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (isFirstResume) {
+            isFirstResume = false
+            return
+        }
         if (::webView.isInitialized) {
             webView.evaluateJavascript(
                 "if (window.onAndroidResume) { window.onAndroidResume(); }",
@@ -73,6 +81,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::bridge.isInitialized) {
+            bridge.shutdown()
+        }
         if (::webView.isInitialized) {
             webView.destroy()
         }

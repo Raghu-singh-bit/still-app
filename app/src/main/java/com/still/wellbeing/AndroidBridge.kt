@@ -6,12 +6,18 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
+import java.util.concurrent.Executors
 
-class AndroidBridge(private val activity: AppCompatActivity) {
+class AndroidBridge(
+    private val activity: AppCompatActivity,
+    private val webView: WebView
+) {
 
     private val prefs = activity.getSharedPreferences("still_app_state", Context.MODE_PRIVATE)
+    private val executor = Executors.newSingleThreadExecutor()
 
     @JavascriptInterface
     fun isAndroidApp(): Boolean = true
@@ -67,6 +73,29 @@ class AndroidBridge(private val activity: AppCompatActivity) {
     }
 
     @JavascriptInterface
+    fun requestRealUsageDataAsync(savedCategoriesJson: String) {
+        executor.execute {
+            val json = try {
+                UsageStatsHelper.getRealUsagePayloadJson(activity, savedCategoriesJson)
+            } catch (e: Exception) {
+                JSONObject().apply {
+                    put("hasPermission", false)
+                    put("error", e.message ?: "Unknown error")
+                }.toString()
+            }
+            val quoted = JSONObject.quote(json)
+            activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    webView.evaluateJavascript(
+                        "if (window.onAndroidUsageData) { window.onAndroidUsageData($quoted); }",
+                        null
+                    )
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun getRealUsageDataJson(savedCategoriesJson: String): String {
         return try {
             UsageStatsHelper.getRealUsagePayloadJson(activity, savedCategoriesJson)
@@ -86,5 +115,9 @@ class AndroidBridge(private val activity: AppCompatActivity) {
     @JavascriptInterface
     fun loadAppState(): String {
         return prefs.getString("state_v1", "") ?: ""
+    }
+
+    fun shutdown() {
+        executor.shutdownNow()
     }
 }
