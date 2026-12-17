@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Still — Minimalist Digital Wellbeing</title>
+
+  <!-- Fonts: Inter for UI, JetBrains Mono for tabular timers & scores -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            canvas: '#09090B',
+            surface: '#131316',
+            hairline: '#27272A',
+            primary: '#FAFAFA',
+            productive: '#34D399',
+            neutral: '#71717A',
+            unproductive: '#F87171',
+            amberwarn: '#F59E0B',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #050507;
+      color: #FAFAFA;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .tabular {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Hide scrollbars cleanly inside mobile frame */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Custom minimal range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #27272A;
+      height: 4px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #FAFAFA;
+      cursor: pointer;
+      border: 2px solid #09090B;
+      box-shadow: 0 0 0 1px #3F3F46;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #FAFAFA;
+      cursor: pointer;
+      border: 2px solid #09090B;
+    }
+
+    /* Subtle breathing pulse for active focus session */
+    @keyframes breathe {
+      0%, 100% { opacity: 0.35; transform: scale(0.98); }
+      50% { opacity: 0.85; transform: scale(1.03); }
+    }
+    .animate-breathe {
+      animation: breathe 4.5s ease-in-out infinite;
+    }
+
+    /* Smooth slide-in for banners and sheets */
+    @keyframes slideDown {
+      from { transform: translateY(-20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-down {
+      animation: slideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full flex items-center justify-center sm:p-6 bg-[#050507] text-[#FAFAFA]">
+
+  <!-- Phone Frame Container: Full-screen on mobile, sleek OLED frame on desktop -->
+  <div id="phone-frame" class="relative w-full h-[100dvh] sm:w-[400px] sm:h-[830px] sm:max-h-[94vh] bg-[#09090B] sm:rounded-[44px] sm:border-[6px] sm:border-[#1E1E24] sm:shadow-[0_25px_80px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden">
+
+    <!-- Subtle Android Status Bar (visible on desktop frame for realism) -->
+    <div class="hidden sm:flex items-center justify-between px-6 pt-3 pb-1 text-[11px] font-medium text-zinc-400 select-none shrink-0">
+      <span id="status-clock" class="tabular">20:45</span>
+      <div class="w-16 h-4 bg-black rounded-full border border-zinc-800/80"></div>
+      <div class="flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21L15.6 16.2C14.6 15.45 13.35 15 12 15C10.65 15 9.4 15.45 8.4 16.2L12 21ZM12 3C7.95 3 4.21 4.34 1.2 6.6L3 9C5.5 7.12 8.62 6 12 6C15.38 6 18.5 7.12 21 9L22.8 6.6C19.79 4.34 16.05 3 12 3ZM12 9C9.3 9 6.81 9.89 4.8 11.4L6.6 13.8C8.1 12.67 9.97 12 12 12C14.03 12 15.9 12.67 17.4 13.8L19.2 11.4C17.19 9.89 14.7 9 12 9Z"/></svg>
+        <div class="w-5 h-2.5 border border-zinc-500 rounded-[3px] p-[1px] flex items-center">
+          <div class="w-3.5 h-full bg-zinc-300 rounded-[1px]"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top App Header -->
+    <header class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[#27272A]/60 shrink-0 bg-[#09090B]/95 backdrop-blur-md z-20">
+      <div>
+        <div class="text-[11px] uppercase tracking-widest text-zinc-500 font-medium">Thu, Dec 17</div>
+        <h1 id="header-title" class="text-lg font-semibold tracking-tight text-[#FAFAFA]">Still</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- Strict Mode Shield Pill -->
+        <button id="strict-pill-btn" onclick="openSettings()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition-all active:scale-95">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span id="strict-pill-text">Strict</span>
+        </button>
+        <!-- Settings Gear -->
+        <button onclick="openSettings()" aria-label="Settings" class="p-2 rounded-full bg-[#131316] border border-[#27272A] text-zinc-400 hover:text-white transition-colors active:scale-95">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Main Content Viewport -->
+    <main id="main-content" class="flex-1 overflow-y-auto no-scrollbar px-5 py-4 space-y-4">
+      <!-- Rendered dynamically by JS based on activeTab -->
+    </main>
+
+    <!-- 4-Tab Bottom Navigation Bar -->
+    <nav class="shrink-0 bg-[#09090B]/95 backdrop-blur-md border-t border-[#27272A] px-3 py-2.5 pb-4 sm:pb-3 flex items-center justify-around z-20">
+      <button onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span class="text-[10px] font-medium">Home</span>
+      </button>
+      <button onclick="switchTab('timers')" data-tab="timers" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span class="text-[10px] font-medium">Timers</span>
+      </button>
+      <button onclick="switchTab('blockers')" data-tab="blockers" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+        <span class="text-[10px] font-medium">Blockers</span>
+      </button>
+      <button onclick="switchTab('analytics')" data-tab="analytics" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="text-[10px] font-medium">Analytics</span>
+      </button>
+    </nav>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY 1: Floating 80% Warning / Shorts Block Toast      -->
+    <!-- ========================================================= -->
+    <div id="floating-toast" class="hidden absolute top-14 left-4 right-4 z-50 pointer-events-none">
+      <div class="animate-slide-down bg-[#131316]/95 backdrop-blur-md border border-[#F59E0B]/40 rounded-2xl px-4 py-3 shadow-2xl flex items-center gap-3">
+        <div id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-[#F59E0B] shrink-0"></div>
+        <div class="flex-1 min-w-0">
+          <div id="toast-title" class="text-xs font-semibold text-[#FAFAFA] truncate">Approaching Limit</div>
+          <div id="toast-desc" class="text-[11px] text-zinc-400 truncate">4m remaining on Instagram today</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY 2: Full-Screen 100% App Lock Overlay              -->
+    <!-- ========================================================= -->
+    <div id="lock-overlay" class="hidden absolute inset-0 z-50 bg-[#09090B] flex flex-col items-center justify-between p-8 text-center animate-fade-in">
+      <div class="pt-10 flex items-center gap-2 text-xs text-zinc-500 uppercase tracking-widest">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>Still Guardrail</span>
+      </div>
+
+      <div class="flex flex-col items-center max-w-[260px]">
+        <div id="lock-app-badge" class="w-16 h-16 rounded-2xl bg-[#131316] border border-[#27272A] flex items-center justify-center text-2xl font-bold text-zinc-500 grayscale mb-6">
+          IG
+        </div>
+        <h2 id="lock-app-title" class="text-xl font-semibold text-[#FAFAFA] mb-2">Daily limit reached</h2>
+        <p id="lock-app-copy" class="text-sm text-zinc-400 leading-relaxed mb-6">
+          You planned to pause Instagram after 30 minutes today. Your allowance resets at midnight.
+        </p>
+        <div class="px-4 py-2 rounded-xl bg-[#131316] border border-[#27272A] text-xs text-zinc-400 tabular">
+          Used today: <span id="lock-app-used" class="text-[#FAFAFA] font-semibold">30m / 30m</span>
+        </div>
+      </div>
+
+      <div class="w-full pb-4">
+        <button onclick="closeLockOverlay()" class="w-full py-3.5 rounded-2xl bg-[#FAFAFA] text-[#09090B] font-semibold text-sm active:scale-[0.98] transition-transform">
+          Return Home
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY 3: Immersive OLED Active Timer Session            -->
+    <!-- ========================================================= -->
+    <div id="active-session-overlay" class="hidden absolute inset-0 z-40 bg-[#09090B] flex flex-col items-center justify-between p-7 animate-fade-in">
+      <!-- Top Phase Badge -->
+      <div class="w-full flex items-center justify-between pt-4">
+        <div id="session-badge" class="px-3 py-1 rounded-full bg-[#131316] border border-[#27272A] text-xs font-medium text-zinc-300">
+          Pomodoro · 1 of 4
+        </div>
+        <div id="session-block-status" class="flex items-center gap-1.5 text-xs font-medium text-[#34D399]">
+          <span class="w-2 h-2 rounded-full bg-[#34D399]"></span>
+          <span>Distractions locked</span>
+        </div>
+      </div>
+
+      <!-- Center Countdown / Stopwatch -->
+      <div class="relative flex flex-col items-center justify-center">
+        <!-- Subtle breathing ring -->
+        <div id="session-ring" class="w-60 h-60 rounded-full border border-[#27272A] flex flex-col items-center justify-center relative">
+          <div class="absolute inset-2 rounded-full border border-[#34D399]/20 animate-breathe pointer-events-none"></div>
+          <div id="session-label" class="text-xs uppercase tracking-widest text-zinc-500 mb-2">Deep Work</div>
+          <div id="session-clock" class="text-5xl font-semibold tracking-tight text-[#FAFAFA] tabular">25:00</div>
+          <div id="session-subtext" class="text-xs text-zinc-500 mt-2">Stay present</div>
+        </div>
+
+        <!-- Pomodoro Skip Phase button (for easy prototype testing) -->
+        <button id="session-skip-btn" onclick="skipPomodoroPhase()" class="hidden mt-6 px-3.5 py-1.5 rounded-full bg-[#131316] border border-[#27272A] text-xs text-zinc-400 hover:text-white transition-colors">
+          Skip to Break →
+        </button>
+      </div>
+
+      <!-- Bottom Hold-to-End Control -->
+      <div class="w-full pb-4 flex flex-col items-center gap-3">
+        <div id="session-strict-note" class="hidden text-xs text-zinc-400 text-center bg-[#131316] border border-[#27272A] rounded-xl px-4 py-2.5 w-full">
+          <span class="text-[#34D399] font-medium">Strict Mode Active</span> — Session cannot be ended early.
+        </div>
+
+        <button
+          id="hold-end-btn"
+          onmousedown="startHoldEnd()"
+          onmouseup="cancelHoldEnd()"
+          onmouseleave="cancelHoldEnd()"
+          ontouchstart="startHoldEnd(event)"
+          ontouchend="cancelHoldEnd()"
+          ontouchcancel="cancelHoldEnd()"
+          class="relative w-full py-4 rounded-2xl bg-[#131316] border border-[#27272A] overflow-hidden select-none active:scale-[0.99] transition-transform"
+        >
+          <div id="hold-progress" class="absolute inset-y-0 left-0 bg-[#F87171]/25 w-0 transition-none"></div>
+          <span id="hold-end-label" class="relative z-10 text-sm font-medium text-zinc-300">Hold 3s to end session</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY 4: Settings & Strict Mode Slide-Over              -->
+    <!-- ========================================================= -->
+    <div id="settings-overlay" class="hidden absolute inset-0 z-30 bg-[#09090B] flex flex-col animate-fade-in">
+      <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[#27272A] shrink-0">
+        <button onclick="closeSettings()" class="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>Back</span>
+        </button>
+        <h2 class="text-sm font-semibold text-[#FAFAFA]">Strict Mode &amp; Settings</h2>
+        <div class="w-12"></div>
+      </div>
+      <div id="settings-content" class="flex-1 overflow-y-auto no-scrollbar px-5 py-4 space-y-4">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY 5: Add App Limit Bottom Sheet                     -->
+    <!-- ========================================================= -->
+    <div id="add-limit-modal" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end animate-fade-in">
+      <div class="w-full bg-[#131316] border-t border-[#27272A] rounded-t-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-semibold text-[#FAFAFA]">Add App Limit</h3>
+          <button onclick="closeAddLimitModal()" class="text-zinc-400 hover:text-white text-sm">Cancel</button>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1.5">Select App or Group</label>
+            <select id="limit-app-select" class="w-full bg-[#09090B] border border-[#27272A] rounded-xl px-3 py-2.5 text-sm text-[#FAFAFA] outline-none">
+              <option value="Instagram">Instagram</option>
+              <option value="YouTube">YouTube</option>
+              <option value="X (Twitter)">X (Twitter)</option>
+              <option value="Reddit">Reddit</option>
+              <option value="Snapchat">Snapchat</option>
+              <option value="Social Media Group">Social Media Group (3 apps)</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-zinc-400">Daily Limit</span>
+              <span id="limit-slider-val" class="tabular font-semibold text-[#FAFAFA]">30 min</span>
+            </div>
+            <input id="limit-slider" type="range" min="10" max="120" step="5" value="30" oninput="document.getElementById('limit-slider-val').textContent = this.value + ' min'" class="w-full" />
+          </div>
+        </div>
+
+        <button onclick="saveNewLimit()" class="w-full py-3 rounded-xl bg-[#FAFAFA] text-[#09090B] font-semibold text-sm active:scale-[0.98] transition-transform">
+          Save Limit
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC & STATE                                 -->
+  <!-- ========================================================= -->
+  <script>
+    // Central reactive state for Still
+    const state = {
+      activeTab: 'home',
+      focusMinutesToday: 45,
+      reclaimedMinutesToday: 38,
+
+      // Installed apps with P (Productive), N (Neutral), U (Unproductive) tags
+      apps: [
+        { id: 'notion', name: 'Notion', code: 'NO', minutesToday: 52, category: 'P' },
+        { id: 'kindle', name: 'Kindle', code: 'KI', minutesToday: 34, category: 'P' },
+        { id: 'vscode', name: 'GitHub', code: 'GH', minutesToday: 28, category: 'P' },
+        { id: 'maps', name: 'Google Maps', code: 'GM', minutesToday: 22, category: 'N' },
+        { id: 'whatsapp', name: 'WhatsApp', code: 'WA', minutesToday: 26, category: 'N' },
+        { id: 'instagram', name: 'Instagram', code: 'IG', minutesToday: 36, category: 'U' },
+        { id: 'youtube', name: 'YouTube', code: 'YT', minutesToday: 44, category: 'U' },
+        { id: 'reddit', name: 'Reddit', code: 'RD', minutesToday: 18, category: 'U' },
+      ],
+
+      // Short-form feed blockers
+      shorts: [
+        { id: 'yt_shorts', name: 'YouTube Shorts', enabled: true, allowanceMin: 0, usedMin: 0 },
+        { id: 'ig_reels', name: 'Instagram Reels', enabled: true, allowanceMin: 10, usedMin: 6 },
+        { id: 'snap_spot', name: 'Snapchat Spotlight', enabled: true, allowanceMin: 5, usedMin: 2 },
+      ],
+
+      // App Limits & Groups
+      limits: [
+        { id: 'lim_1', name: 'Instagram', code: 'IG', usedMin: 36, limitMin: 45, days: 'Daily' },
+        { id: 'lim_2', name: 'YouTube', code: 'YT', usedMin: 44, limitMin: 50, days: 'Daily' },
+        { id: 'lim_3', name: 'Social Group', code: 'SG', usedMin: 18, limitMin: 30, days: 'Mon–Fri' },
+      ],
+
+      // Timers state
+      timerMode: 'pomodoro', // 'pomodoro' | 'focus'
+      pomo: {
+        workMin: 25,
+        shortBreakMin: 5,
+        longBreakMin: 15,
+        cycle: 1,
+        phase: 'WORK', // 'WORK' | 'SHORT_BREAK' | 'LONG_BREAK'
+      },
+      focus: {
+        subMode: 'countdown', // 'countdown' | 'stopwatch'
+        durationMin: 45,
+        label: 'Deep Work',
+        labels: ['Deep Work', 'Coding', 'Reading', 'Study'],
+      },
+      session: {
+        active: false,
+        type: 'pomodoro',
+        seconds: 0,
+        intervalId: null,
+      },
+
+      // Analytics state
+      analytics: {
+        timeframe: '7d', // 'today' | '7d' | '30d'
+        chartType: 'bar', // 'bar' | 'line'
+        selectedIndex: null,
+      },
+
+      // Strict Mode & Permissions
+      strict: {
+        armed: true,
+        preventUninstall: true,
+        lockAppInfo: true,
+        lockAccessibility: true,
+        blockDateTime: true,
+        unlockMode: 'cooldown', // 'cooldown' | 'scheduled' | 'session'
+        cooldownActive: false,
+        cooldownSeconds: 3600,
+        cooldownInterval: null,
+      },
+      permissions: [
+        { id: 'usage', name: 'Usage Access', desc: 'Tracks screen time & app limits', granted: true },
+        { id: 'overlay', name: 'Display Over Other Apps', desc: 'Shows 80% warnings & lock screens', granted: true },
+        { id: 'a11y', name: 'Accessibility Service', desc: 'Detects Shorts/Reels & blocks tampering', granted: true },
+        { id: 'admin', name: 'Device Admin', desc: 'Prevents impulsive uninstallation', granted: true },
+        { id: 'battery', name: 'Unrestricted Battery', desc: 'Keeps timers alive in background', granted: false },
+      ],
+    };
+
+    // =========================================================
+    // UTILITY & METRIC CALCULATIONS
+    // =========================================================
+    function formatMin(mins) {
+      const h = Math.floor(mins / 60);
+      const m = Math.round(mins % 60);
+      if (h === 0) return `${m}m`;
+      return `${h}h ${m}m`;
+    }
+
+    function formatClock(totalSec) {
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatHMS(totalSec) {
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function computeDailyMetrics() {
+      let prod = 0, neut = 0, unprod = 0;
+      state.apps.forEach(a => {
+        if (a.category === 'P') prod += a.minutesToday;
+        else if (a.category === 'N') neut += a.minutesToday;
+        else unprod += a.minutesToday;
+      });
+      const total = prod + neut + unprod;
+      const denom = prod + unprod;
+      const rawScore = denom > 0 ? ((prod + 0.5 * state.focusMinutesToday) / denom) * 100 : 100;
+      const score = Math.max(0, Math.min(100, Math.round(rawScore)));
+      return { prod, neut, unprod, total, score };
+    }
+
+    // =========================================================
+    // NAVIGATION & HEADER UPDATES
+    // =========================================================
+    function updateHeaderAndNav() {
+      const titles = {
+        home: 'Still',
+        timers: 'Timers',
+        blockers: 'Blockers',
+        analytics: 'Analytics',
+      };
+      document.getElementById('header-title').textContent = titles[state.activeTab];
+
+      // Update Strict Mode pill
+      const pill = document.getElementById('strict-pill-btn');
+      const pillText = document.getElementById('strict-pill-text');
+      if (state.strict.armed) {
+        pill.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition-all active:scale-95 bg-[#34D399]/10 border-[#34D399]/40 text-[#34D399]';
+        pillText.textContent = 'Strict On';
+      } else {
+        pill.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition-all active:scale-95 bg-[#131316] border-[#27272A] text-zinc-400';
+        pillText.textContent = 'Strict Off';
+      }
+
+      // Update bottom nav active state
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-tab') === state.activeTab;
+        if (isActive) {
+          btn.classList.add('text-[#FAFAFA]');
+          btn.classList.remove('text-zinc-500');
+        } else {
+          btn.classList.remove('text-[#FAFAFA]');
+          btn.classList.add('text-zinc-500');
+        }
+      });
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      updateHeaderAndNav();
+      renderMain();
+    }
+
+    function renderMain() {
+      const container = document.getElementById('main-content');
+      if (state.activeTab === 'home') container.innerHTML = renderHome();
+      else if (state.activeTab === 'timers') container.innerHTML = renderTimers();
+      else if (state.activeTab === 'blockers') container.innerHTML = renderBlockers();
+      else if (state.activeTab === 'analytics') container.innerHTML = renderAnalytics();
+    }
+
+    // =========================================================
+    // SCREEN 1: HOME DASHBOARD
+    // =========================================================
+    function renderHome() {
+      const m = computeDailyMetrics();
+      const pPct = m.total ? (m.prod / m.total) * 100 : 0;
+      const nPct = m.total ? (m.neut / m.total) * 100 : 0;
+      const uPct = m.total ? (m.unprod / m.total) * 100 : 0;
+
+      const shortsSummary = state.shorts
+        .filter(s => s.enabled)
+        .map(s => s.allowanceMin === 0 ? `${s.name.split(' ')[1]}: Blocked` : `${s.name.split(' ')[1]}: ${Math.max(0, s.allowanceMin - s.usedMin)}m left`)
+        .join(' · ') || 'All short-form guards paused';
+
+      const approachingHtml = state.limits.slice(0, 3).map(lim => {
+        const pct = Math.min(100, Math.round((lim.usedMin / lim.limitMin) * 100));
+        const isWarn = pct >= 80;
+        const barColor = pct >= 100 ? 'bg-[#F87171]' : isWarn ? 'bg-[#F59E0B]' : 'bg-zinc-400';
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[10px] font-semibold text-zinc-300">${lim.code}</span>
+                <span class="font-medium text-[#FAFAFA]">${lim.name}</span>
+                ${isWarn ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#F59E0B]/15 text-[#F59E0B] font-medium">${pct}%</span>` : ''}
+              </div>
+              <span class="tabular text-zinc-400">${lim.usedMin}m / ${lim.limitMin}m</span>
+            </div>
+            <div class="w-full h-1.5 bg-[#09090B] rounded-full overflow-hidden">
+              <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <!-- Daily Pulse Hero Card -->
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-4 space-y-4">
+          <div class="flex items-end justify-between">
+            <div>
+              <div class="text-xs text-zinc-400 mb-1">Productivity Score</div>
+              <div class="flex items-baseline gap-2">
+                <span class="text-4xl font-semibold tracking-tight text-[#FAFAFA] tabular">${m.score}</span>
+                <span class="text-xs font-medium text-[#34D399]">+6% vs avg</span>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-zinc-400 mb-1">Screen Time</div>
+              <div class="text-lg font-medium text-[#FAFAFA] tabular">${formatMin(m.total)}</div>
+            </div>
+          </div>
+
+          <!-- Stacked Ratio Bar -->
+          <div class="space-y-2">
+            <div class="w-full h-2.5 bg-[#09090B] rounded-full overflow-hidden flex gap-[2px]">
+              <div class="h-full bg-[#34D399] transition-all duration-300" style="width: ${pPct}%"></div>
+              <div class="h-full bg-[#71717A] transition-all duration-300" style="width: ${nPct}%"></div>
+              <div class="h-full bg-[#F87171] transition-all duration-300" style="width: ${uPct}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-zinc-400">
+              <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#34D399]"></span>Prod ${formatMin(m.prod)}</span>
+              <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#71717A]"></span>Neut ${formatMin(m.neut)}</span>
+              <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#F87171]"></span>Unprod ${formatMin(m.unprod)}</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Quick Launch Dock -->
+        <section class="grid grid-cols-2 gap-3">
+          <button onclick="quickStartPomodoro()" class="bg-[#FAFAFA] text-[#09090B] rounded-2xl p-3.5 text-left active:scale-[0.98] transition-transform">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold uppercase tracking-wider opacity-70">Pomodoro</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            </div>
+            <div class="text-base font-semibold tabular">${state.pomo.workMin}m Session</div>
+          </button>
+
+          <button onclick="quickStartFocus()" class="bg-[#131316] border border-[#27272A] text-[#FAFAFA] rounded-2xl p-3.5 text-left hover:border-zinc-600 active:scale-[0.98] transition-all">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium uppercase tracking-wider text-zinc-400">Deep Focus</span>
+              <svg class="w-4 h-4 text-[#34D399]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <div class="text-base font-semibold">${state.focus.label}</div>
+          </button>
+        </section>
+
+        <!-- Active Guardrails Card -->
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Active Guardrails</h2>
+            <button onclick="switchTab('blockers')" class="text-xs text-zinc-400 hover:text-white">Manage →</button>
+          </div>
+
+          <!-- Short-Form Status Row -->
+          <div class="bg-[#09090B] border border-[#27272A] rounded-xl p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-[#FAFAFA] flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#34D399]"></span>
+                Short-Form Guard
+              </div>
+              <div class="text-[11px] text-zinc-400 truncate mt-0.5">${shortsSummary}</div>
+            </div>
+            <button onclick="simulateShortsBlock()" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#131316] border border-[#27272A] text-[11px] text-zinc-300 hover:text-white">
+              Test
+            </button>
+          </div>
+
+          <!-- Approaching Limits -->
+          <div class="space-y-3 pt-1">
+            ${approachingHtml}
+          </div>
+        </section>
+
+        <!-- Quiet Telemetry Footer -->
+        <div class="text-center py-2">
+          <p class="text-xs text-zinc-500">
+            <span class="text-zinc-300 font-medium tabular">${state.reclaimedMinutesToday} minutes</span> reclaimed from short-form feeds today.
+          </p>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // SCREEN 2: TIMERS (POMODORO & DEEP FOCUS)
+    // =========================================================
+    function renderTimers() {
+      const isPomo = state.timerMode === 'pomodoro';
+
+      return `
+        <!-- Segmented Switcher -->
+        <div class="grid grid-cols-2 p-1 bg-[#131316] border border-[#27272A] rounded-xl">
+          <button onclick="setTimerMode('pomodoro')" class="py-2 text-xs font-medium rounded-lg transition-colors ${isPomo ? 'bg-[#FAFAFA] text-[#09090B]' : 'text-zinc-400 hover:text-white'}">
+            Pomodoro
+          </button>
+          <button onclick="setTimerMode('focus')" class="py-2 text-xs font-medium rounded-lg transition-colors ${!isPomo ? 'bg-[#FAFAFA] text-[#09090B]' : 'text-zinc-400 hover:text-white'}">
+            Deep Focus
+          </button>
+        </div>
+
+        ${isPomo ? renderPomodoroConfig() : renderFocusConfig()}
+      `;
+    }
+
+    function renderPomodoroConfig() {
+      return `
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-5 flex flex-col items-center text-center space-y-5">
+          <div class="w-44 h-44 rounded-full border-2 border-[#27272A] flex flex-col items-center justify-center relative">
+            <span class="text-[11px] uppercase tracking-widest text-zinc-500 mb-1">Work Interval</span>
+            <span class="text-4xl font-semibold tabular text-[#FAFAFA]">${String(state.pomo.workMin).padStart(2, '0')}:00</span>
+            <span class="text-[11px] text-[#34D399] mt-1">Cycle ${state.pomo.cycle} of 4</span>
+          </div>
+
+          <!-- Customizable Intervals -->
+          <div class="w-full grid grid-cols-3 gap-2">
+            <div class="bg-[#09090B] border border-[#27272A] rounded-xl p-2.5">
+              <div class="text-[10px] text-zinc-500 uppercase">Work</div>
+              <div class="flex items-center justify-center gap-2 mt-1">
+                <button onclick="adjustPomo('workMin', -5)" class="text-zinc-400 hover:text-white px-1">−</button>
+                <span class="text-sm font-semibold tabular">${state.pomo.workMin}m</span>
+                <button onclick="adjustPomo('workMin', 5)" class="text-zinc-400 hover:text-white px-1">+</button>
+              </div>
+            </div>
+            <div class="bg-[#09090B] border border-[#27272A] rounded-xl p-2.5">
+              <div class="text-[10px] text-zinc-500 uppercase">Short</div>
+              <div class="flex items-center justify-center gap-2 mt-1">
+                <button onclick="adjustPomo('shortBreakMin', -1)" class="text-zinc-400 hover:text-white px-1">−</button>
+                <span class="text-sm font-semibold tabular">${state.pomo.shortBreakMin}m</span>
+                <button onclick="adjustPomo('shortBreakMin', 1)" class="text-zinc-400 hover:text-white px-1">+</button>
+              </div>
+            </div>
+            <div class="bg-[#09090B] border border-[#27272A] rounded-xl p-2.5">
+              <div class="text-[10px] text-zinc-500 uppercase">Long</div>
+              <div class="flex items-center justify-center gap-2 mt-1">
+                <button onclick="adjustPomo('longBreakMin', -5)" class="text-zinc-400 hover:text-white px-1">−</button>
+                <span class="text-sm font-semibold tabular">${state.pomo.longBreakMin}m</span>
+                <button onclick="adjustPomo('longBreakMin', 5)" class="text-zinc-400 hover:text-white px-1">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Auto-block info -->
+          <div class="w-full bg-[#09090B] border border-[#27272A] rounded-xl p-3 flex items-center justify-between text-left">
+            <div>
+              <div class="text-xs font-medium text-[#FAFAFA]">Blocked During Work</div>
+              <div class="text-[11px] text-zinc-400">Social Group + 3 apps · Unpaused on breaks</div>
+            </div>
+            <span class="text-[11px] font-medium text-[#34D399]">Auto</span>
+          </div>
+
+          <button onclick="startSession('pomodoro')" class="w-full py-3.5 rounded-xl bg-[#FAFAFA] text-[#09090B] font-semibold text-sm active:scale-[0.98] transition-transform">
+            Start Pomodoro
+          </button>
+        </section>
+      `;
+    }
+
+    function renderFocusConfig() {
+      const isCountdown = state.focus.subMode === 'countdown';
+      const labelChips = state.focus.labels.map(lbl => `
+        <button onclick="setFocusLabel('${lbl}')" class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${state.focus.label === lbl ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA]' : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-white'}">
+          ${lbl}
+        </button>
+      `).join('');
+
+      const presets = [30, 45, 60, 90].map(m => `
+        <button onclick="setFocusDuration(${m})" class="py-2 rounded-xl text-xs font-semibold tabular border transition-colors ${state.focus.durationMin === m ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA]' : 'bg-[#09090B] text-zinc-400 border-[#27272A]'}">
+          ${m}m
+        </button>
+      `).join('');
+
+      return `
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-5 space-y-5">
+          <!-- Countdown vs Stopwatch -->
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-zinc-400">Timer Mode</span>
+            <div class="flex bg-[#09090B] border border-[#27272A] rounded-lg p-0.5">
+              <button onclick="setFocusSubMode('countdown')" class="px-2.5 py-1 rounded-md text-xs font-medium ${isCountdown ? 'bg-[#27272A] text-[#FAFAFA]' : 'text-zinc-500'}">Countdown</button>
+              <button onclick="setFocusSubMode('stopwatch')" class="px-2.5 py-1 rounded-md text-xs font-medium ${!isCountdown ? 'bg-[#27272A] text-[#FAFAFA]' : 'text-zinc-500'}">Stopwatch</button>
+            </div>
+          </div>
+
+          ${isCountdown ? `
+            <div class="grid grid-cols-4 gap-2">${presets}</div>
+          ` : `
+            <div class="bg-[#09090B] border border-[#27272A] rounded-xl p-4 text-center">
+              <div class="text-2xl font-semibold tabular text-[#FAFAFA]">00:00</div>
+              <div class="text-[11px] text-zinc-500 mt-1">Open-ended deep work session</div>
+            </div>
+          `}
+
+          <!-- Task Labels -->
+          <div class="space-y-2">
+            <div class="text-xs font-medium text-zinc-400">Task Label</div>
+            <div class="flex flex-wrap gap-2">${labelChips}</div>
+          </div>
+
+          <!-- Essential Allowlist Note -->
+          <div class="bg-[#09090B] border border-[#27272A] rounded-xl p-3 flex items-start gap-3">
+            <svg class="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <div>
+              <div class="text-xs font-medium text-[#FAFAFA]">All Non-Essential Apps Locked</div>
+              <div class="text-[11px] text-zinc-400 mt-0.5">Only Phone, Maps, Calendar, and Notion remain accessible until you finish.</div>
+            </div>
+          </div>
+
+          <button onclick="startSession('focus')" class="w-full py-3.5 rounded-xl bg-[#FAFAFA] text-[#09090B] font-semibold text-sm active:scale-[0.98] transition-transform">
+            Start Focus Session
+          </button>
+        </section>
+      `;
+    }
+
+    // =========================================================
+    // SCREEN 3: BLOCKERS (SHORTS & APP LIMITS)
+    // =========================================================
+    function renderBlockers() {
+      const shortsRows = state.shorts.map(s => `
+        <div class="bg-[#09090B] border border-[#27272A] rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-sm font-medium text-[#FAFAFA]">${s.name}</div>
+              <div class="text-[11px] text-zinc-400">
+                ${s.enabled ? (s.allowanceMin === 0 ? 'Strictly blocked (0m/day)' : `Used ${s.usedMin}m of ${s.allowanceMin}m daily`) : 'Blocker paused'}
+              </div>
+            </div>
+            <button onclick="toggleShort('${s.id}')" class="w-11 h-6 rounded-full transition-colors p-0.5 ${s.enabled ? 'bg-[#34D399]' : 'bg-zinc-700'}">
+              <div class="w-5 h-5 rounded-full bg-[#09090B] transition-transform ${s.enabled ? 'translate-x-5' : 'translate-x-0'}"></div>
+            </button>
+          </div>
+          ${s.enabled ? `
+            <div class="space-y-1.5 pt-1 border-t border-[#27272A]/60">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-zinc-500">Daily Allowance</span>
+                <span class="tabular font-medium text-zinc-300">${s.allowanceMin === 0 ? '0m (Strict)' : s.allowanceMin + ' min'}</span>
+              </div>
+              <input type="range" min="0" max="30" step="5" value="${s.allowanceMin}" oninput="updateShortAllowance('${s.id}', this.value)" class="w-full" />
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+
+      const limitRows = state.limits.map(lim => {
+        const pct = Math.min(100, Math.round((lim.usedMin / lim.limitMin) * 100));
+        const barColor = pct >= 100 ? 'bg-[#F87171]' : pct >= 80 ? 'bg-[#F59E0B]' : 'bg-zinc-400';
+        return `
+          <div class="bg-[#09090B] border border-[#27272A] rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-[#131316] border border-[#27272A] flex items-center justify-center text-xs font-semibold text-zinc-300">${lim.code}</div>
+                <div>
+                  <div class="text-sm font-medium text-[#FAFAFA]">${lim.name}</div>
+                  <div class="text-[11px] text-zinc-500">${lim.days} · 80% warning on</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs tabular text-zinc-300">${lim.usedMin}m / ${lim.limitMin}m</span>
+                <button onclick="deleteLimit('${lim.id}')" class="text-zinc-500 hover:text-[#F87171] p-1" title="Delete limit">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-[#131316] rounded-full overflow-hidden">
+              <div class="h-full ${barColor} rounded-full" style="width: ${pct}%"></div>
+            </div>
+            <div class="flex gap-2 pt-1">
+              <button onclick="previewWarning('${lim.name}', ${Math.max(1, lim.limitMin - lim.usedMin)})" class="flex-1 py-1.5 rounded-lg bg-[#131316] border border-[#27272A] text-[11px] text-zinc-300 hover:text-white">
+                Preview 80% Warning
+              </button>
+              <button onclick="previewLockOverlay('${lim.name}', '${lim.code}', ${lim.limitMin})" class="flex-1 py-1.5 rounded-lg bg-[#131316] border border-[#27272A] text-[11px] text-zinc-300 hover:text-white">
+                Preview 100% Lock
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <!-- Shorts & Reels Blocker -->
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-[#FAFAFA]">Shorts &amp; Reels Blocker</h2>
+              <p class="text-[11px] text-zinc-400">Blocks feeds without locking the host app</p>
+            </div>
+            <button onclick="simulateShortsBlock()" class="px-2.5 py-1.5 rounded-lg bg-[#FAFAFA] text-[#09090B] text-[11px] font-semibold active:scale-95 transition-transform">
+              Simulate
+            </button>
+          </div>
+          <div class="space-y-2.5">${shortsRows}</div>
+        </section>
+
+        <!-- App Limits & Groups -->
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-[#FAFAFA]">App Limits &amp; Groups</h2>
+            <button onclick="openAddLimitModal()" class="px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] text-xs font-medium text-[#FAFAFA] hover:border-zinc-500">
+              + Add Limit
+            </button>
+          </div>
+          <div class="space-y-2.5">
+            ${limitRows || '<div class="text-xs text-zinc-500 text-center py-4">No active limits. Tap + Add Limit to create one.</div>'}
+          </div>
+        </section>
+      `;
+    }
+
+    // =========================================================
+    // SCREEN 4: ANALYTICS (PRODUCTIVE VS UNPRODUCTIVE)
+    // =========================================================
+    function renderAnalytics() {
+      const m = computeDailyMetrics();
+      const tf = state.analytics.timeframe;
+      const chartType = state.analytics.chartType;
+
+      // Build dataset dynamically incorporating live today metrics
+      const labels = tf === 'today'
+        ? ['9a', '12p', '3p', '6p', '9p']
+        : tf === '7d'
+          ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+          : ['W1', 'W2', 'W3', 'W4'];
+
+      const baseData = tf === 'today'
+        ? [
+            { p: 28, n: 10, u: 12 },
+            { p: 32, n: 14, u: 20 },
+            { p: 22, n: 8, u: 25 },
+            { p: Math.max(10, m.prod - 82), n: Math.max(6, m.neut - 32), u: Math.max(10, m.unprod - 57) },
+            { p: 16, n: 6, u: 18 },
+          ]
+        : tf === '7d'
+          ? [
+              { p: 110, n: 45, u: 95 },
+              { p: 130, n: 40, u: 78 },
+              { p: 98, n: 50, u: 112 },
+              { p: m.prod, n: m.neut, u: m.unprod },
+              { p: 125, n: 38, u: 84 },
+              { p: 88, n: 60, u: 115 },
+              { p: 105, n: 52, u: 90 },
+            ]
+          : [
+              { p: 680, n: 290, u: 610 },
+              { p: 740, n: 260, u: 540 },
+              { p: 810, n: 280, u: 490 },
+              { p: m.prod * 6, n: m.neut * 6, u: m.unprod * 6 },
+            ];
+
+      const chartSvg = chartType === 'bar'
+        ? buildStackedBarSvg(labels, baseData)
+        : buildDualLineSvg(labels, baseData);
+
+      const appRows = [...state.apps]
+        .sort((a, b) => b.minutesToday - a.minutesToday)
+        .map(app => `
+          <div class="flex items-center justify-between py-2.5 border-b border-[#27272A]/60 last:border-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-xs font-semibold text-zinc-300 shrink-0">${app.code}</div>
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-[#FAFAFA] truncate">${app.name}</div>
+                <div class="text-[11px] text-zinc-500 tabular">${formatMin(app.minutesToday)}</div>
+              </div>
+            </div>
+            <!-- Inline P | N | U Segmented Pill -->
+            <div class="flex bg-[#09090B] border border-[#27272A] rounded-lg p-0.5 shrink-0">
+              <button onclick="retagApp('${app.id}', 'P')" class="w-7 py-1 rounded-md text-[11px] font-semibold transition-colors ${app.category === 'P' ? 'bg-[#34D399]/20 text-[#34D399]' : 'text-zinc-500 hover:text-zinc-300'}">P</button>
+              <button onclick="retagApp('${app.id}', 'N')" class="w-7 py-1 rounded-md text-[11px] font-semibold transition-colors ${app.category === 'N' ? 'bg-[#71717A]/30 text-zinc-200' : 'text-zinc-500 hover:text-zinc-300'}">N</button>
+              <button onclick="retagApp('${app.id}', 'U')" class="w-7 py-1 rounded-md text-[11px] font-semibold transition-colors ${app.category === 'U' ? 'bg-[#F87171]/20 text-[#F87171]' : 'text-zinc-500 hover:text-zinc-300'}">U</button>
+            </div>
+          </div>
+        `).join('');
+
+      return `
+        <!-- Timeframe Switcher -->
+        <div class="grid grid-cols-3 p-1 bg-[#131316] border border-[#27272A] rounded-xl">
+          <button onclick="setTimeframe('today')" class="py-1.5 text-xs font-medium rounded-lg ${tf === 'today' ? 'bg-[#FAFAFA] text-[#09090B]' : 'text-zinc-400'}">Today</button>
+          <button onclick="setTimeframe('7d')" class="py-1.5 text-xs font-medium rounded-lg ${tf === '7d' ? 'bg-[#FAFAFA] text-[#09090B]' : 'text-zinc-400'}">7 Days</button>
+          <button onclick="setTimeframe('30d')" class="py-1.5 text-xs font-medium rounded-lg ${tf === '30d' ? 'bg-[#FAFAFA] text-[#09090B]' : 'text-zinc-400'}">30 Days</button>
+        </div>
+
+        <!-- Score & Reclaimed Summary -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-[#131316] border border-[#27272A] rounded-2xl p-3.5">
+            <div class="text-[11px] text-zinc-400">Productivity Score</div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-3xl font-semibold tabular text-[#FAFAFA]">${m.score}</span>
+              <span class="text-[11px] text-[#34D399]">+8%</span>
+            </div>
+          </div>
+          <div class="bg-[#131316] border border-[#27272A] rounded-2xl p-3.5">
+            <div class="text-[11px] text-zinc-400">Time Reclaimed</div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-3xl font-semibold tabular text-[#FAFAFA]">${formatMin(state.reclaimedMinutesToday + state.focusMinutesToday)}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Chart Module -->
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xs font-semibold text-[#FAFAFA]">Productive vs. Unproductive</h2>
+              <div class="flex items-center gap-3 text-[10px] text-zinc-400 mt-0.5">
+                <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#34D399]"></span>Prod</span>
+                ${chartType === 'bar' ? '<span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#71717A]"></span>Neut</span>' : ''}
+                <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#F87171]"></span>Unprod</span>
+              </div>
+            </div>
+            <!-- Bar / Line Toggle -->
+            <div class="flex bg-[#09090B] border border-[#27272A] rounded-lg p-0.5">
+              <button onclick="setChartType('bar')" class="px-2 py-1 rounded text-[10px] font-medium ${chartType === 'bar' ? 'bg-[#27272A] text-white' : 'text-zinc-500'}">Bars</button>
+              <button onclick="setChartType('line')" class="px-2 py-1 rounded text-[10px] font-medium ${chartType === 'line' ? 'bg-[#27272A] text-white' : 'text-zinc-500'}">Trend</button>
+            </div>
+          </div>
+
+          <div class="w-full pt-1">
+            ${chartSvg}
+          </div>
+        </section>
+
+        <!-- Installed Apps Categorization List -->
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">App Categories</h2>
+            <span class="text-[10px] text-zinc-500">Tap P / N / U to re-tag</span>
+          </div>
+          <div>${appRows}</div>
+        </section>
+      `;
+    }
+
+    function buildStackedBarSvg(labels, data) {
+      const w = 320, h = 145, padB = 22, padT = 10;
+      const chartH = h - padB - padT;
+      const maxVal = Math.max(...data.map(d => d.p + d.n + d.u), 60);
+      const colW = w / data.length;
+      const barW = Math.min(22, colW * 0.48);
+
+      const bars = data.map((d, i) => {
+        const x = i * colW + (colW - barW) / 2;
+        const pH = (d.p / maxVal) * chartH;
+        const nH = (d.n / maxVal) * chartH;
+        const uH = (d.u / maxVal) * chartH;
+
+        const yP = padT + chartH - pH;
+        const yN = yP - nH;
+        const yU = yN - uH;
+
+        return `
+          <g>
+            <rect x="${x}" y="${yP}" width="${barW}" height="${Math.max(0, pH)}" rx="2" fill="#34D399" />
+            <rect x="${x}" y="${yN}" width="${barW}" height="${Math.max(0, nH)}" rx="1" fill="#52525B" />
+            <rect x="${x}" y="${yU}" width="${barW}" height="${Math.max(0, uH)}" rx="2" fill="#F87171" />
+            <text x="${x + barW / 2}" y="${h - 5}" text-anchor="middle" fill="#71717A" font-size="10" font-family="Inter, sans-serif">${labels[i]}</text>
+          </g>
+        `;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto overflow-visible">
+          <line x1="0" y1="${padT + chartH}" x2="${w}" y2="${padT + chartH}" stroke="#27272A" stroke-width="1" />
+          ${bars}
+        </svg>
+      `;
+    }
+
+    function buildDualLineSvg(labels, data) {
+      const w = 320, h = 145, padB = 22, padT = 12, padX = 16;
+      const chartH = h - padB - padT;
+      const maxVal = Math.max(...data.map(d => Math.max(d.p, d.u)), 60);
+      const stepX = (w - padX * 2) / Math.max(1, data.length - 1);
+
+      const pPts = data.map((d, i) => `${padX + i * stepX},${padT + chartH - (d.p / maxVal) * chartH}`).join(' ');
+      const uPts = data.map((d, i) => `${padX + i * stepX},${padT + chartH - (d.u / maxVal) * chartH}`).join(' ');
+
+      const dotsAndLabels = data.map((d, i) => {
+        const cx = padX + i * stepX;
+        const py = padT + chartH - (d.p / maxVal) * chartH;
+        const uy = padT + chartH - (d.u / maxVal) * chartH;
+        return `
+          <circle cx="${cx}" cy="${py}" r="3.2" fill="#34D399" stroke="#131316" stroke-width="1.5" />
+          <circle cx="${cx}" cy="${uy}" r="3.2" fill="#F87171" stroke="#131316" stroke-width="1.5" />
+          <text x="${cx}" y="${h - 5}" text-anchor="middle" fill="#71717A" font-size="10" font-family="Inter, sans-serif">${labels[i]}</text>
+        `;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto overflow-visible">
+          <line x1="0" y1="${padT + chartH}" x2="${w}" y2="${padT + chartH}" stroke="#27272A" stroke-width="1" />
+          <polyline fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pPts}" />
+          <polyline fill="none" stroke="#F87171" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${uPts}" />
+          ${dotsAndLabels}
+        </svg>
+      `;
+    }
+
+    // =========================================================
+    // SCREEN 5: SETTINGS & STRICT MODE
+    // =========================================================
+    function openSettings() {
+      document.getElementById('settings-overlay').classList.remove('hidden');
+      renderSettings();
+    }
+
+    function closeSettings() {
+      document.getElementById('settings-overlay').classList.add('hidden');
+      updateHeaderAndNav();
+      renderMain();
+    }
+
+    function renderSettings() {
+      const s = state.strict;
+      const tamperItems = [
+        { key: 'preventUninstall', label: 'Prevent App Uninstall', sub: 'Device Admin protection' },
+        { key: 'lockAppInfo', label: 'Lock App Info & Force Stop', sub: 'Blocks Android settings bypass' },
+        { key: 'lockAccessibility', label: 'Lock Accessibility Revocation', sub: 'Protects Shorts/Reels blocker' },
+        { key: 'blockDateTime', label: 'Block Date & Time Changes', sub: 'Prevents clock-skipping limits' },
+      ].map(item => `
+        <div class="flex items-center justify-between py-2.5 border-b border-[#27272A]/60 last:border-0">
+          <div>
+            <div class="text-xs font-medium text-[#FAFAFA]">${item.label}</div>
+            <div class="text-[11px] text-zinc-500">${item.sub}</div>
+          </div>
+          <button onclick="toggleTamper('${item.key}')" class="w-10 h-5 rounded-full transition-colors p-0.5 ${s[item.key] ? 'bg-[#34D399]' : 'bg-zinc-700'}">
+            <div class="w-4 h-4 rounded-full bg-[#09090B] transition-transform ${s[item.key] ? 'translate-x-5' : 'translate-x-0'}"></div>
+          </button>
+        </div>
+      `).join('');
+
+      const permItems = state.permissions.map(p => `
+        <div class="flex items-center justify-between py-2.5 border-b border-[#27272A]/60 last:border-0">
+          <div class="pr-2">
+            <div class="text-xs font-medium text-[#FAFAFA] flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full ${p.granted ? 'bg-[#34D399]' : 'bg-[#F59E0B]'}"></span>
+              ${p.name}
+            </div>
+            <div class="text-[11px] text-zinc-500">${p.desc}</div>
+          </div>
+          <button onclick="togglePermission('${p.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border ${p.granted ? 'bg-[#34D399]/10 border-[#34D399]/30 text-[#34D399]' : 'bg-[#F59E0B]/10 border-[#F59E0B]/40 text-[#F59E0B]'}">
+            ${p.granted ? 'Granted' : 'Fix'}
+          </button>
+        </div>
+      `).join('');
+
+      document.getElementById('settings-content').innerHTML = `
+        <!-- Strict Mode Hero Card -->
+        <section class="bg-[#131316] border ${s.armed ? 'border-[#34D399]/40' : 'border-[#27272A]'} rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl ${s.armed ? 'bg-[#34D399]/15 text-[#34D399]' : 'bg-[#09090B] text-zinc-500'} flex items-center justify-center">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <div>
+                <div class="text-sm font-semibold text-[#FAFAFA]">Strict Mode: ${s.armed ? 'Armed' : 'Disarmed'}</div>
+                <div class="text-[11px] text-zinc-400">${s.armed ? 'Tamper protection is active' : 'Tap below to lock guardrails'}</div>
+              </div>
+            </div>
+          </div>
+
+          ${s.armed ? (
+            s.cooldownActive ? `
+              <div class="bg-[#09090B] border border-[#F59E0B]/40 rounded-xl p-3 flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] text-[#F59E0B] font-medium">Unlock Cooldown Active</div>
+                  <div id="cooldown-clock" class="text-lg font-semibold tabular text-[#FAFAFA]">${formatHMS(s.cooldownSeconds)}</div>
+                </div>
+                <div class="flex gap-1.5">
+                  <button onclick="finishCooldownNow()" class="px-2.5 py-1.5 rounded-lg bg-[#131316] border border-[#27272A] text-[11px] text-zinc-300">Fast-fwd</button>
+                  <button onclick="cancelCooldown()" class="px-2.5 py-1.5 rounded-lg bg-[#FAFAFA] text-[#09090B] text-[11px] font-semibold">Cancel</button>
+                </div>
+              </div>
+            ` : `
+              <button onclick="requestStrictUnlock()" class="w-full py-2.5 rounded-xl bg-[#09090B] border border-[#27272A] text-xs font-medium text-zinc-300 hover:text-white">
+                Request Safe Unlock (${s.unlockMode === 'cooldown' ? '1h Cooldown' : s.unlockMode === 'scheduled' ? 'Sunday Window' : 'After Session'})
+              </button>
+            `
+          ) : `
+            <button onclick="armStrictMode()" class="w-full py-2.5 rounded-xl bg-[#FAFAFA] text-[#09090B] text-xs font-semibold">
+              Arm Strict Mode
+            </button>
+          `}
+        </section>
+
+        <!-- Safe Unlock Mechanism -->
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Safe Unlock Mechanism</h3>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="setUnlockMode('cooldown')" class="p-2.5 rounded-xl border text-left ${s.unlockMode === 'cooldown' ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA]' : 'bg-[#09090B] text-zinc-400 border-[#27272A]'}">
+              <div class="text-xs font-semibold">Cooldown</div>
+              <div class="text-[10px] opacity-75 mt-0.5">1h wait</div>
+            </button>
+            <button onclick="setUnlockMode('scheduled')" class="p-2.5 rounded-xl border text-left ${s.unlockMode === 'scheduled' ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA]' : 'bg-[#09090B] text-zinc-400 border-[#27272A]'}">
+              <div class="text-xs font-semibold">Window</div>
+              <div class="text-[10px] opacity-75 mt-0.5">Sun 10am</div>
+            </button>
+            <button onclick="setUnlockMode('session')" class="p-2.5 rounded-xl border text-left ${s.unlockMode === 'session' ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA]' : 'bg-[#09090B] text-zinc-400 border-[#27272A]'}">
+              <div class="text-xs font-semibold">Session</div>
+              <div class="text-[10px] opacity-75 mt-0.5">Timers only</div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Tamper Protection Toggles -->
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-4">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1">Tamper Protections</h3>
+          ${tamperItems}
+        </section>
+
+        <!-- Permission Health Diagnostics -->
+        <section class="bg-[#131316] border border-[#27272A] rounded-2xl p-4">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1">Permission Health Diagnostics</h3>
+          ${permItems}
+        </section>
+      `;
+    }
+
+    // =========================================================
+    // INTERACTIVE HANDLERS
+    // =========================================================
+    function setTimerMode(mode) {
+      state.timerMode = mode;
+      renderMain();
+    }
+
+    function adjustPomo(field, delta) {
+      state.pomo[field] = Math.max(1, Math.min(90, state.pomo[field] + delta));
+      renderMain();
+    }
+
+    function setFocusSubMode(sub) {
+      state.focus.subMode = sub;
+      renderMain();
+    }
+
+    function setFocusDuration(min) {
+      state.focus.durationMin = min;
+      renderMain();
+    }
+
+    function setFocusLabel(lbl) {
+      state.focus.label = lbl;
+      renderMain();
+    }
+
+    function quickStartPomodoro() {
+      state.timerMode = 'pomodoro';
+      startSession('pomodoro');
+    }
+
+    function quickStartFocus() {
+      state.timerMode = 'focus';
+      startSession('focus');
+    }
+
+    // Active Session Engine
+    function startSession(type) {
+      state.session.active = true;
+      state.session.type = type;
+      if (type === 'pomodoro') {
+        state.pomo.phase = 'WORK';
+        state.session.seconds = state.pomo.workMin * 60;
+      } else {
+        state.session.seconds = state.focus.subMode === 'countdown' ? state.focus.durationMin * 60 : 0;
+      }
+
+      document.getElementById('active-session-overlay').classList.remove('hidden');
+      updateSessionUI();
+
+      clearInterval(state.session.intervalId);
+      state.session.intervalId = setInterval(() => {
+        if (state.session.type === 'focus' && state.focus.subMode === 'stopwatch') {
+          state.session.seconds++;
+        } else {
+          state.session.seconds--;
+          if (state.session.seconds <= 0) {
+            if (state.session.type === 'pomodoro') {
+              skipPomodoroPhase();
+            } else {
+              endSession(true);
+            }
+          }
+        }
+        updateSessionUI();
+      }, 1000);
+    }
+
+    function skipPomodoroPhase() {
+      if (state.pomo.phase === 'WORK') {
+        state.focusMinutesToday += state.pomo.workMin;
+        state.pomo.phase = state.pomo.cycle % 4 === 0 ? 'LONG_BREAK' : 'SHORT_BREAK';
+        state.session.seconds = (state.pomo.phase === 'LONG_BREAK' ? state.pomo.longBreakMin : state.pomo.shortBreakMin) * 60;
+      } else {
+        state.pomo.phase = 'WORK';
+        state.pomo.cycle = (state.pomo.cycle % 4) + 1;
+        state.session.seconds = state.pomo.workMin * 60;
+      }
+      updateSessionUI();
+    }
+
+    function updateSessionUI() {
+      const isPomo = state.session.type === 'pomodoro';
+      const isBreak = isPomo && state.pomo.phase !== 'WORK';
+
+      document.getElementById('session-clock').textContent = formatClock(state.session.seconds);
+      document.getElementById('session-badge').textContent = isPomo
+        ? `Pomodoro · ${state.pomo.cycle} of 4`
+        : `Deep Focus · ${state.focus.subMode === 'stopwatch' ? 'Stopwatch' : 'Countdown'}`;
+      document.getElementById('session-label').textContent = isPomo
+        ? (state.pomo.phase === 'WORK' ? 'Work Interval' : state.pomo.phase === 'SHORT_BREAK' ? 'Short Break' : 'Long Break')
+        : state.focus.label;
+
+      const statusEl = document.getElementById('session-block-status');
+      if (isBreak) {
+        statusEl.className = 'flex items-center gap-1.5 text-xs font-medium text-zinc-400';
+        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-zinc-400"></span><span>Unpaused on break</span>';
+      } else {
+        statusEl.className = 'flex items-center gap-1.5 text-xs font-medium text-[#34D399]';
+        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-[#34D399]"></span><span>Distractions locked</span>';
+      }
+
+      const skipBtn = document.getElementById('session-skip-btn');
+      if (isPomo) {
+        skipBtn.classList.remove('hidden');
+        skipBtn.textContent = isBreak ? 'Skip to Work →' : 'Skip to Break →';
+      } else {
+        skipBtn.classList.add('hidden');
+      }
+
+      // Strict Mode lock on Hold-to-End
+      const strictNote = document.getElementById('session-strict-note');
+      const holdBtn = document.getElementById('hold-end-btn');
+      if (state.strict.armed && !isBreak) {
+        strictNote.classList.remove('hidden');
+        holdBtn.classList.add('opacity-40', 'pointer-events-none');
+        document.getElementById('hold-end-label').textContent = 'Locked by Strict Mode';
+      } else {
+        strictNote.classList.add('hidden');
+        holdBtn.classList.remove('opacity-40', 'pointer-events-none');
+        document.getElementById('hold-end-label').textContent = 'Hold 3s to end session';
+      }
+    }
+
+    // 3-Second Press-and-Hold-to-End
+    let holdTimer = null;
+    let holdStart = 0;
+
+    function startHoldEnd(e) {
+      if (e) e.preventDefault();
+      if (state.strict.armed && !(state.session.type === 'pomodoro' && state.pomo.phase !== 'WORK')) return;
+      holdStart = Date.now();
+      const bar = document.getElementById('hold-progress');
+      const label = document.getElementById('hold-end-label');
+      label.textContent = 'Keep holding...';
+
+      clearInterval(holdTimer);
+      holdTimer = setInterval(() => {
+        const elapsed = Date.now() - holdStart;
+        const pct = Math.min(100, (elapsed / 3000) * 100);
+        bar.style.width = pct + '%';
+        if (elapsed >= 3000) {
+          cancelHoldEnd();
+          endSession(false);
+        }
+      }, 30);
+    }
+
+    function cancelHoldEnd() {
+      clearInterval(holdTimer);
+      const bar = document.getElementById('hold-progress');
+      if (bar) bar.style.width = '0%';
+      const label = document.getElementById('hold-end-label');
+      if (label && !state.strict.armed) label.textContent = 'Hold 3s to end session';
+    }
+
+    function endSession(completed) {
+      clearInterval(state.session.intervalId);
+      state.session.active = false;
+      document.getElementById('active-session-overlay').classList.add('hidden');
+      if (completed) {
+        state.focusMinutesToday += 15;
+        showToast('Session Complete', 'Focus minutes added to your daily score.', '#34D399');
+      }
+      renderMain();
+    }
+
+    // Blockers Handlers
+    function toggleShort(id) {
+      const item = state.shorts.find(s => s.id === id);
+      if (item) item.enabled = !item.enabled;
+      renderMain();
+    }
+
+    function updateShortAllowance(id, val) {
+      const item = state.shorts.find(s => s.id === id);
+      if (item) item.allowanceMin = parseInt(val, 10);
+      renderMain();
+    }
+
+    function simulateShortsBlock() {
+      state.reclaimedMinutesToday += 5;
+      showToast('YouTube Shorts Blocked', 'Navigated back to Home. Host app remains open.', '#34D399');
+      if (state.activeTab === 'home') renderMain();
+    }
+
+    function previewWarning(appName, remMin) {
+      showToast('80% Daily Limit Reached', `${remMin}m remaining on ${appName} today.`, '#F59E0B');
+    }
+
+    function previewLockOverlay(appName, code, limitMin) {
+      document.getElementById('lock-app-badge').textContent = code;
+      document.getElementById('lock-app-title').textContent = `${appName} paused`;
+      document.getElementById('lock-app-copy').textContent = `You planned to pause ${appName} after ${limitMin} minutes today. Your allowance resets at midnight.`;
+      document.getElementById('lock-app-used').textContent = `${limitMin}m / ${limitMin}m`;
+      document.getElementById('lock-overlay').classList.remove('hidden');
+    }
+
+    function closeLockOverlay() {
+      document.getElementById('lock-overlay').classList.add('hidden');
+    }
+
+    function openAddLimitModal() {
+      document.getElementById('add-limit-modal').classList.remove('hidden');
+    }
+
+    function closeAddLimitModal() {
+      document.getElementById('add-limit-modal').classList.add('hidden');
+    }
+
+    function saveNewLimit() {
+      const name = document.getElementById('limit-app-select').value;
+      const limitMin = parseInt(document.getElementById('limit-slider').value, 10);
+      const code = name.slice(0, 2).toUpperCase();
+      state.limits.unshift({
+        id: 'lim_' + Date.now(),
+        name,
+        code,
+        usedMin: Math.round(limitMin * 0.4),
+        limitMin,
+        days: 'Daily',
+      });
+      closeAddLimitModal();
+      renderMain();
+      showToast('Limit Saved', `${name} capped at ${limitMin}m per day.`, '#34D399');
+    }
+
+    function deleteLimit(id) {
+      state.limits = state.limits.filter(l => l.id !== id);
+      renderMain();
+    }
+
+    // Analytics Handlers
+    function setTimeframe(tf) {
+      state.analytics.timeframe = tf;
+      renderMain();
+    }
+
+    function setChartType(type) {
+      state.analytics.chartType = type;
+      renderMain();
+    }
+
+    function retagApp(id, cat) {
+      const app = state.apps.find(a => a.id === id);
+      if (app) {
+        app.category = cat;
+        renderMain();
+      }
+    }
+
+    // Strict Mode & Settings Handlers
+    function toggleTamper(key) {
+      if (state.strict.armed) {
+        showToast('Strict Mode Armed', 'Request Safe Unlock to change tamper rules.', '#F59E0B');
+        return;
+      }
+      state.strict[key] = !state.strict[key];
+      renderSettings();
+    }
+
+    function setUnlockMode(mode) {
+      if (state.strict.armed) {
+        showToast('Strict Mode Armed', 'Unlock first to change unlock policy.', '#F59E0B');
+        return;
+      }
+      state.strict.unlockMode = mode;
+      renderSettings();
+    }
+
+    function armStrictMode() {
+      state.strict.armed = true;
+      state.strict.cooldownActive = false;
+      updateHeaderAndNav();
+      renderSettings();
+      showToast('Strict Mode Armed', 'Uninstall & settings protections active.', '#34D399');
+    }
+
+    function requestStrictUnlock() {
+      if (state.strict.unlockMode === 'cooldown') {
+        state.strict.cooldownActive = true;
+        state.strict.cooldownSeconds = 3600;
+        clearInterval(state.strict.cooldownInterval);
+        state.strict.cooldownInterval = setInterval(() => {
+          state.strict.cooldownSeconds--;
+          const el = document.getElementById('cooldown-clock');
+          if (el) el.textContent = formatHMS(state.strict.cooldownSeconds);
+          if (state.strict.cooldownSeconds <= 0) finishCooldownNow();
+        }, 1000);
+        renderSettings();
+      } else if (state.strict.unlockMode === 'scheduled') {
+        showToast('Scheduled Window Locked', 'Next unlock window: Sunday, 10:00 AM.', '#F59E0B');
+      } else {
+        state.strict.armed = false;
+        updateHeaderAndNav();
+        renderSettings();
+        showToast('Strict Mode Disarmed', 'No active focus session running.', '#34D399');
+      }
+    }
+
+    function cancelCooldown() {
+      clearInterval(state.strict.cooldownInterval);
+      state.strict.cooldownActive = false;
+      renderSettings();
+    }
+
+    function finishCooldownNow() {
+      clearInterval(state.strict.cooldownInterval);
+      state.strict.cooldownActive = false;
+      state.strict.armed = false;
+      updateHeaderAndNav();
+      renderSettings();
+      showToast('Strict Mode Disarmed', 'Cooldown completed safely.', '#34D399');
+    }
+
+    function togglePermission(id) {
+      const p = state.permissions.find(x => x.id === id);
+      if (p) {
+        p.granted = !p.granted;
+        renderSettings();
+      }
+    }
+
+    // Floating Toast Helper
+    let toastTimeout = null;
+    function showToast(title, desc, colorHex = '#F59E0B') {
+      const toast = document.getElementById('floating-toast');
+      document.getElementById('toast-title').textContent = title;
+      document.getElementById('toast-desc').textContent = desc;
+      document.getElementById('toast-dot').style.backgroundColor = colorHex;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3200);
+    }
+
+    // Initial Render
+    window.addEventListener('DOMContentLoaded', () => {
+      updateHeaderAndNav();
+      renderMain();
+    });
+  </script>
+</body>
+</html>
