@@ -94,7 +94,7 @@ object UsageStatsHelper {
 
     private fun makeAppCode(name: String): String {
         val clean = name.replace(Regex("[^A-Za-z0-9 ]"), "").trim()
-        val parts = clean.split(Regex("\s+")).filter { it.isNotEmpty() }
+        val parts = clean.split(Regex("\\s+")).filter { it.isNotEmpty() }
         return when {
             parts.size >= 2 -> "${parts[0][0]}${parts[1][0]}".uppercase(Locale.US)
             clean.length >= 2 -> clean.substring(0, 2).uppercase(Locale.US)
