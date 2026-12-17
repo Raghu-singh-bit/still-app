@@ -1,0 +1,90 @@
+package com.still.wellbeing
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
+import android.webkit.JavascriptInterface
+import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONObject
+
+class AndroidBridge(private val activity: AppCompatActivity) {
+
+    private val prefs = activity.getSharedPreferences("still_app_state", Context.MODE_PRIVATE)
+
+    @JavascriptInterface
+    fun isAndroidApp(): Boolean = true
+
+    @JavascriptInterface
+    fun hasUsagePermission(): Boolean = UsageStatsHelper.hasUsageStatsPermission(activity)
+
+    @JavascriptInterface
+    fun getTodayDateLabel(): String = UsageStatsHelper.getTodayDateLabel()
+
+    @JavascriptInterface
+    fun getPermissionStatesJson(): String {
+        val usageGranted = UsageStatsHelper.hasUsageStatsPermission(activity)
+        val overlayGranted = Settings.canDrawOverlays(activity)
+        val pm = activity.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryUnrestricted = pm?.isIgnoringBatteryOptimizations(activity.packageName) == true
+
+        return JSONObject().apply {
+            put("usage", usageGranted)
+            put("overlay", overlayGranted)
+            put("battery", batteryUnrestricted)
+            put("a11y", false)
+            put("admin", false)
+        }.toString()
+    }
+
+    @JavascriptInterface
+    fun openPermissionSettings(permId: String) {
+        activity.runOnUiThread {
+            val intent = when (permId) {
+                "usage" -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                "overlay" -> Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${activity.packageName}")
+                )
+                "a11y" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                "battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                "admin" -> Intent(Settings.ACTION_SECURITY_SETTINGS)
+                else -> Intent(Settings.ACTION_SETTINGS)
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                activity.startActivity(intent)
+            } catch (_: Exception) {
+                try {
+                    activity.startActivity(
+                        Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun getRealUsageDataJson(savedCategoriesJson: String): String {
+        return try {
+            UsageStatsHelper.getRealUsagePayloadJson(activity, savedCategoriesJson)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("hasPermission", false)
+                put("error", e.message ?: "Unknown error")
+            }.toString()
+        }
+    }
+
+    @JavascriptInterface
+    fun saveAppState(json: String) {
+        prefs.edit().putString("state_v1", json).apply()
+    }
+
+    @JavascriptInterface
+    fun loadAppState(): String {
+        return prefs.getString("state_v1", "") ?: ""
+    }
+}
