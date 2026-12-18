@@ -256,9 +256,9 @@
       },
       permissions: [
         { id: 'usage', name: 'Usage Access', desc: 'Tracks real screen time & app limits', granted: false },
-        { id: 'overlay', name: 'Display Over Other Apps', desc: 'Shows 80% warnings & lock screens (Build 2)', granted: false },
+        { id: 'overlay', name: 'Display Over Other Apps', desc: 'Shows live 80% warnings & 100% lock screens', granted: false },
         { id: 'battery', name: 'Unrestricted Battery', desc: 'Keeps timers alive in background (Build 3)', granted: false },
-        { id: 'a11y', name: 'Accessibility Service', desc: 'Shorts/Reels blocker (Build 2)', granted: false },
+        { id: 'a11y', name: 'Accessibility Service', desc: 'Blocks Shorts, Reels, Spotlight & enforces limits', granted: false },
         { id: 'admin', name: 'Device Admin', desc: 'Strict Mode uninstall lock (Build 4)', granted: false },
       ],
     };
@@ -687,7 +687,7 @@
 
         <div class="text-center py-2">
           <p class="text-xs text-zinc-500">
-            <span class="text-zinc-300 font-medium tabular">${formatMin(state.focusMinutesToday)}</span> focused today · Build 1 (Offline + Live Usage)
+            <span class="text-zinc-300 font-medium tabular">${formatMin(state.focusMinutesToday)}</span> focused today · Build 2 (Live Usage + Blockers)
           </p>
         </div>
       `;
@@ -886,7 +886,7 @@
           <div class="flex items-center justify-between">
             <div>
               <h2 class="text-sm font-semibold text-[#FAFAFA]">Shorts &amp; Reels Blocker</h2>
-              <p class="text-[11px] text-zinc-400">Rules saved locally · Auto-block arrives in Build 2</p>
+              <p class="text-[11px] text-zinc-400">Active via Accessibility Service · Host app stays open</p>
             </div>
             <button onclick="simulateShortsBlock()" class="px-2.5 py-1.5 rounded-lg bg-[#FAFAFA] text-[#09090B] text-[11px] font-semibold active:scale-95 transition-transform">
               Simulate

@@ -1,10 +1,12 @@
 package com.still.wellbeing
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.TextUtils
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
@@ -18,6 +20,25 @@ class AndroidBridge(
 
     private val prefs = activity.getSharedPreferences("still_app_state", Context.MODE_PRIVATE)
     private val executor = Executors.newSingleThreadExecutor()
+
+    private fun isAccessibilityEnabled(): Boolean {
+        val expected = ComponentName(activity, StillAccessibilityService::class.java)
+        val enabledServices = Settings.Secure.getString(
+            activity.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+
+        val splitter = TextUtils.SimpleStringSplitter(':')
+        splitter.setString(enabledServices)
+        while (splitter.hasNext()) {
+            val componentStr = splitter.next()
+            val comp = ComponentName.unflattenFromString(componentStr)
+            if (comp != null && comp == expected) {
+                return true
+            }
+        }
+        return false
+    }
 
     @JavascriptInterface
     fun isAndroidApp(): Boolean = true
@@ -34,12 +55,13 @@ class AndroidBridge(
         val overlayGranted = Settings.canDrawOverlays(activity)
         val pm = activity.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val batteryUnrestricted = pm?.isIgnoringBatteryOptimizations(activity.packageName) == true
+        val a11yGranted = isAccessibilityEnabled()
 
         return JSONObject().apply {
             put("usage", usageGranted)
             put("overlay", overlayGranted)
             put("battery", batteryUnrestricted)
-            put("a11y", false)
+            put("a11y", a11yGranted)
             put("admin", false)
         }.toString()
     }

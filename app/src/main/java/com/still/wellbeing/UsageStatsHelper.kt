@@ -408,4 +408,39 @@ object UsageStatsHelper {
         result.put("charts", charts)
         return result.toString()
     }
+
+    @Suppress("DEPRECATION")
+    fun getTodayAppMinutes(context: Context, targetPackage: String): Int {
+        if (!hasUsageStatsPermission(context)) return 0
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return 0
+        val now = System.currentTimeMillis()
+        val startOfToday = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        var totalMs = 0L
+        var activeStart = -1L
+        val events = usm.queryEvents(startOfToday, now) ?: return 0
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.packageName != targetPackage) continue
+            when (event.eventType) {
+                UsageEvents.Event.MOVE_TO_FOREGROUND -> activeStart = event.timeStamp
+                UsageEvents.Event.MOVE_TO_BACKGROUND -> {
+                    if (activeStart > 0L && event.timeStamp >= activeStart) {
+                        totalMs += min(event.timeStamp - activeStart, MAX_SINGLE_SESSION_MS)
+                        activeStart = -1L
+                    }
+                }
+            }
+        }
+        if (activeStart > 0L && now > activeStart) {
+            totalMs += min(now - activeStart, MAX_SINGLE_SESSION_MS)
+        }
+        return (totalMs / 60000.0).roundToInt()
+    }
 }
