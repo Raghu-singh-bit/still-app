@@ -70,7 +70,6 @@ class StillAccessibilityService : AccessibilityService() {
         )
         val result = classifier.classify(channelName, videoTitle)
 
-        // Track watch time delta (capped at 15s per event tick)
         val now = System.currentTimeMillis()
         if (lastTrackTimestamp > 0L) {
             val deltaSec = ((now - lastTrackTimestamp) / 1000L).coerceIn(0L, 15L)
@@ -125,7 +124,6 @@ class StillAccessibilityService : AccessibilityService() {
             )
         }
         pendingIntervention = runnable
-        // 3-second quiet grace delay so accidental taps aren't interrupted
         handler.postDelayed(runnable, 3000L)
     }
 

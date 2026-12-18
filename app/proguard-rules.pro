@@ -1,3 +1,2 @@
--keepclassmembers class com.still.wellbeing.AndroidBridge {
-    @android.webkit.JavascriptInterface <methods>;
-}
+# Keep Still Accessibility Service
+-keep class com.still.app.service.** { *; }

@@ -88,7 +88,7 @@ class QuietOverlayManager(private val context: Context) {
         }
 
         val secondaryBtn = TextView(context).apply {
-            text = if (channelName.isNotBlank()) "Mark "$channelName" as Productive" else "Allow This Video"
+            text = if (channelName.isNotBlank()) "Mark \"$channelName\" as Productive" else "Allow This Video"
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor("#10B981"))
             textSize = 14f

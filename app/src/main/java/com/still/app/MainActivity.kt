@@ -32,6 +32,8 @@ import com.still.app.data.StillPrefs
 import com.still.app.util.PermissionChecker
 import kotlinx.coroutines.delay
 
+private const val APP_VERSION = "v1.0"
+
 private val BgDark = Color(0xFF0B0D10)
 private val CardDark = Color(0xFF14171D)
 private val BorderDark = Color(0xFF232833)
@@ -121,6 +123,13 @@ fun SplashScreen() {
                 fontSize = 12.sp,
                 letterSpacing = 5.sp
             )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = APP_VERSION,
+                color = GreenAccent,
+                fontSize = 11.sp,
+                letterSpacing = 2.sp
+            )
         }
     }
 }
@@ -147,7 +156,14 @@ fun SmartYouTubeScreen() {
         contentPadding = PaddingValues(vertical = 18.dp)
     ) {
         item {
-            Text("Smart YouTube Filter", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Smart YouTube Filter", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text(APP_VERSION, color = GreenAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
             Text(
                 "Automatically detects educational channels and keeps distractions quiet.",
                 color = TextMuted,
@@ -406,10 +422,17 @@ fun SettingsAndPermissionsScreen() {
         }
 
         StillCard {
-            Text("Still v1.0.0 Final", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Still $APP_VERSION", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("Clean Build", color = GreenAccent, fontSize = 12.sp)
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Clean final build — uninstall lock & Device Admin removed. Smart YouTube channel filtering active.",
+                "Uninstall lock & Device Admin completely removed. Smart YouTube channel filtering active.",
                 color = TextMuted,
                 fontSize = 12.sp
             )

@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 class StillPrefs(context: Context) {
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("still_final_prefs", Context.MODE_PRIVATE)
+        context.getSharedPreferences("still_v1_prefs", Context.MODE_PRIVATE)
 
     var blockShortsReels: Boolean
         get() = prefs.getBoolean("block_shorts_reels", true)
