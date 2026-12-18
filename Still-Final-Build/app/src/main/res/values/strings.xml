@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Still</string>
+    <string name="accessibility_service_label">Still Smart Focus &amp; YouTube Guard</string>
+    <string name="accessibility_service_description">Blocks Shorts, Reels, and Spotlight, enforces app limits, and quietly distinguishes productive educational YouTube channels from distracting ones on-device.</string>
+</resources>
