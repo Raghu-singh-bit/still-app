@@ -1,4 +1,4 @@
-name: Build Still v1.0 APK
+name: Build Still v1.2 APK
 
 on:
   push:
@@ -8,9 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v6
 
       - name: Set up JDK 17
@@ -27,9 +26,9 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace
 
-      - name: Upload Still v1.0 APK
+      - name: Upload Still v1.2 APK
         uses: actions/upload-artifact@v7
         with:
-          name: Still-v1.0-APK
+          name: Still-v1.2-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           archive: false
