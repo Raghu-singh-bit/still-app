@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
@@ -63,21 +64,37 @@ class StillAccessibilityService : AccessibilityService() {
         private const val PKG_INSTAGRAM = "com.instagram.android"
         private const val PKG_SNAPCHAT = "com.snapchat.android"
 
-        private val YT_SHORTS_IDS = listOf(
-            "com.google.android.youtube:id/reel_recycler",
-            "com.google.android.youtube:id/reel_watch_fragment_root",
-            "com.google.android.youtube:id/reel_player_page_container",
-            "com.google.android.youtube:id/shorts_player_view"
+        private val YOUTUBE_PACKAGES = setOf(
+            "com.google.android.youtube",
+            "app.revanced.android.youtube",
+            "app.rvx.android.youtube",
+            "app.revanced.android.youtube.extended"
         )
-        private val YT_CHANNEL_IDS = listOf(
-            "com.google.android.youtube:id/channel_name",
-            "com.google.android.youtube:id/owner_text",
-            "com.google.android.youtube:id/author",
-            "com.google.android.youtube:id/channel_title"
+
+        private val HANDLE_REGEX = Regex("""@[A-Za-z0-9._-]{2,40}""")
+        private val CLOCK_REGEX = Regex("""^\d{1,2}:\d{2}(:\d{2})?(\s*/\s*\d{1,2}:\d{2}(:\d{2})?)?$""")
+
+        private val YT_SHORTS_ID_SUFFIXES = listOf(
+            "reel_recycler",
+            "reel_watch_fragment_root",
+            "reel_player_page_container",
+            "shorts_player_view"
         )
-        private val YT_TITLE_IDS = listOf(
-            "com.google.android.youtube:id/title",
-            "com.google.android.youtube:id/video_title"
+        private val YT_WATCH_ID_SUFFIXES = listOf(
+            "watch_while_time_bar_view",
+            "watch_metadata_cards",
+            "comments_entry_point",
+            "watch_player"
+        )
+        private val YT_CHANNEL_ID_SUFFIXES = listOf(
+            "channel_name",
+            "owner_text",
+            "author",
+            "channel_title"
+        )
+        private val YT_TITLE_ID_SUFFIXES = listOf(
+            "title",
+            "video_title"
         )
         private val IG_REELS_IDS = listOf(
             "com.instagram.android:id/clips_viewer_view_pager",
@@ -88,7 +105,20 @@ class StillAccessibilityService : AccessibilityService() {
             "com.snapchat.android:id/spotlight_view_pager",
             "com.snapchat.android:id/spotlight_feed_container"
         )
+
+        private val UI_CHROME_EXACT = setOf(
+            "home", "shorts", "subscriptions", "you", "library", "search", "cast",
+            "notifications", "subscribe", "subscribed", "share", "remix", "download",
+            "clip", "save", "report", "comments", "live chat", "thanks", "join",
+            "autoplay", "play video", "pause video", "previous video", "next video",
+            "enter fullscreen", "exit fullscreen", "collapse", "more options",
+            "hide controls", "captions", "settings", "skip", "sponsored", "ad",
+            "premium", "youtube", "all", "new to you", "watched", "live", "mixes"
+        )
     }
+
+    private fun isYouTubePackage(pkg: String): Boolean =
+        pkg in YOUTUBE_PACKAGES || (pkg.contains("youtube") && pkg != packageName)
 
     private fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
@@ -184,16 +214,18 @@ class StillAccessibilityService : AccessibilityService() {
         if (pkg == packageName || pkg == "com.android.systemui") return
 
         val (shortsMap, limits, ytCfg) = loadRules()
+        val isYt = isYouTubePackage(pkg)
 
         // 1. Short-form feed detection & Smart YouTube channel inspection
         var youtubeIsProductiveNow = false
-        if (pkg == PKG_YOUTUBE || pkg == PKG_INSTAGRAM || pkg == PKG_SNAPCHAT) {
-            val blockedShort = checkShortFormFeed(pkg, shortsMap)
-            if (pkg == PKG_YOUTUBE && !blockedShort && ytCfg.enabled) {
-                youtubeIsProductiveNow = inspectYouTubeChannel(ytCfg)
+        if (isYt || pkg == PKG_INSTAGRAM || pkg == PKG_SNAPCHAT) {
+            val blockedShort = checkShortFormFeed(pkg, isYt, shortsMap)
+            if (isYt && !blockedShort && ytCfg.enabled) {
+                youtubeIsProductiveNow = inspectYouTubeChannel(pkg, ytCfg)
             }
         } else {
             cancelPendingYtIntervention()
+            lastYtKey = ""
             lastYtTrackMs = 0L
         }
 
@@ -202,10 +234,12 @@ class StillAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             (pkg == lastCheckedPkg && now - lastLimitCheckMs > 15000L)
         ) {
-            val matchingLimit = limits.firstOrNull { it.packageName == pkg }
+            val matchingLimit = limits.firstOrNull {
+                it.packageName == pkg || (isYt && it.packageName == PKG_YOUTUBE)
+            }
             if (matchingLimit != null) {
                 // Keep productive YouTube channels open for education even if YouTube has a daily limit
-                val exemptEducationalYt = pkg == PKG_YOUTUBE &&
+                val exemptEducationalYt = isYt &&
                     ytCfg.enabled &&
                     ytCfg.allowProductivePastLimit &&
                     (youtubeIsProductiveNow || lastYtVerdict == ChannelVerdict.PRODUCTIVE)
@@ -213,7 +247,7 @@ class StillAccessibilityService : AccessibilityService() {
                 if (!exemptEducationalYt) {
                     lastCheckedPkg = pkg
                     lastLimitCheckMs = now
-                    enforceAppLimit(matchingLimit)
+                    enforceAppLimit(matchingLimit, actualPkg = pkg)
                 }
             }
         }
@@ -231,10 +265,15 @@ class StillAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun extractFirstText(root: AccessibilityNodeInfo, ids: List<String>): String {
-        for (id in ids) {
+    private fun hasAnyViewIdSuffix(root: AccessibilityNodeInfo, pkg: String, suffixes: List<String>): Boolean {
+        val ids = suffixes.map { "$pkg:id/$it" }
+        return hasAnyViewId(root, ids)
+    }
+
+    private fun extractFirstTextBySuffix(root: AccessibilityNodeInfo, pkg: String, suffixes: List<String>): String {
+        for (suffix in suffixes) {
             val nodes = try {
-                root.findAccessibilityNodeInfosByViewId(id)
+                root.findAccessibilityNodeInfosByViewId("$pkg:id/$suffix")
             } catch (_: Exception) {
                 null
             }
@@ -244,11 +283,156 @@ class StillAccessibilityService : AccessibilityService() {
         return ""
     }
 
-    private fun inspectYouTubeChannel(cfg: SmartYouTubeConfig): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val channelName = extractFirstText(root, YT_CHANNEL_IDS)
-        val videoTitle = extractFirstText(root, YT_TITLE_IDS)
+    private fun collectNodeStrings(
+        node: AccessibilityNodeInfo?,
+        out: MutableList<String>,
+        maxNodes: Int = 220
+    ) {
+        if (node == null || out.size >= maxNodes) return
+        val txt = node.text?.toString()?.trim()
+        if (!txt.isNullOrEmpty()) {
+            out.add(txt)
+        }
+        val desc = node.contentDescription?.toString()?.trim()
+        if (!desc.isNullOrEmpty() && desc != txt) {
+            out.add(desc)
+        }
+        val count = node.childCount
+        for (i in 0 until count) {
+            if (out.size >= maxNodes) break
+            collectNodeStrings(node.getChild(i), out, maxNodes)
+        }
+    }
 
+    private fun isWatchPageOpen(root: AccessibilityNodeInfo, pkg: String, candidates: List<String>): Boolean {
+        // 1. Direct watch-page view IDs (dynamic package prefix for official + ReVanced)
+        if (hasAnyViewIdSuffix(root, pkg, YT_WATCH_ID_SUFFIXES)) {
+            return true
+        }
+
+        // 2. Active expanded player height check (> 140dp distinguishes full watch player from miniplayer)
+        val playerNodes = try {
+            root.findAccessibilityNodeInfosByViewId("$pkg:id/player_view")
+        } catch (_: Exception) {
+            null
+        }
+        if (!playerNodes.isNullOrEmpty()) {
+            val rect = Rect()
+            for (pn in playerNodes) {
+                pn.getBoundsInScreen(rect)
+                if (rect.height() > dp(140)) return true
+            }
+        }
+
+        // 3. Litho text/accessibility fallback: watch pages show Subscribe/Subscribed alongside Share/Comments/Save
+        var hasSubscribe = false
+        var hasWatchAction = false
+        var hasGoToChannel = false
+
+        for (raw in candidates) {
+            val lower = raw.lowercase()
+            if (lower == "subscribe" || lower == "subscribed" || lower.startsWith("subscribe to ")) {
+                hasSubscribe = true
+            }
+            if (lower == "comments" || lower.startsWith("comments ") || lower == "share" || lower == "remix" || lower == "save" || lower == "download") {
+                hasWatchAction = true
+            }
+            if (lower.startsWith("go to channel")) {
+                hasGoToChannel = true
+            }
+        }
+        return (hasSubscribe && hasWatchAction) || (hasGoToChannel && hasWatchAction)
+    }
+
+    private fun extractYouTubeMetadata(
+        root: AccessibilityNodeInfo,
+        pkg: String,
+        candidates: List<String>
+    ): Pair<String, String> {
+        // 1. Try legacy resource IDs first (works on older YouTube layouts)
+        var channel = extractFirstTextBySuffix(root, pkg, YT_CHANNEL_ID_SUFFIXES)
+        var title = extractFirstTextBySuffix(root, pkg, YT_TITLE_ID_SUFFIXES)
+
+        // 2. Litho fallback: parse modern accessibility descriptions & @handles
+        if (channel.isBlank()) {
+            // Pattern A: "Go to channel <Channel Name>"
+            val goTo = candidates.firstOrNull {
+                it.startsWith("Go to channel", ignoreCase = true)
+            }
+            if (goTo != null) {
+                channel = goTo
+                    .replace(Regex("(?i)^go to channel\\s*[:\\-–]?\\s*"), "")
+                    .trim()
+            }
+        }
+
+        if (channel.isBlank()) {
+            // Pattern B: "Subscribe to <Channel Name>"
+            val subTo = candidates.firstOrNull {
+                it.startsWith("Subscribe to ", ignoreCase = true)
+            }
+            if (subTo != null) {
+                channel = subTo
+                    .replace(Regex("(?i)^subscribe to\\s+"), "")
+                    .replace(Regex("(?i)\\.?$"), "")
+                    .trim()
+            }
+        }
+
+        if (channel.isBlank()) {
+            // Pattern C: "@Handle" in watch-page metadata row (e.g. "@KumariYT 3.3K likes...")
+            val handleHit = candidates.firstNotNullOfOrNull { HANDLE_REGEX.find(it)?.value }
+            if (!handleHit.isNullOrBlank()) {
+                channel = handleHit.trim()
+            }
+        }
+
+        if (title.isBlank()) {
+            // Pick the first substantive non-chrome string as the video title
+            title = candidates.firstOrNull { text ->
+                val lower = text.lowercase()
+                text.length >= 10 &&
+                    !text.startsWith("@") &&
+                    !CLOCK_REGEX.matches(text) &&
+                    lower !in UI_CHROME_EXACT &&
+                    !lower.startsWith("go to channel") &&
+                    !lower.startsWith("subscribe to ") &&
+                    !lower.contains("likes") &&
+                    !lower.contains("views") &&
+                    !lower.contains("subscribers") &&
+                    !lower.contains("comments") &&
+                    !lower.startsWith("play ") &&
+                    !lower.startsWith("pause ") &&
+                    !lower.contains("double tap to") &&
+                    !lower.contains("seek ") &&
+                    !lower.contains("ago")
+            }.orEmpty()
+        }
+
+        return channel.trim() to title.trim()
+    }
+
+    private fun inspectYouTubeChannel(pkg: String, cfg: SmartYouTubeConfig): Boolean {
+        if (activeQuietOverlay != null) {
+            return false
+        }
+
+        val root = rootInActiveWindow ?: return false
+        val candidates = ArrayList<String>(128)
+        collectNodeStrings(root, candidates, maxNodes = 220)
+
+        // Only inspect when a video watch page is actually open (ignore Home / Search browsing)
+        if (!isWatchPageOpen(root, pkg, candidates)) {
+            cancelPendingYtIntervention()
+            lastYtKey = ""
+            lastYtTrackMs = 0L
+            return false
+        }
+
+        val (channelName, videoTitle) = extractYouTubeMetadata(root, pkg, candidates)
+
+        // If watch page is open but metadata hasn't finished rendering yet:
+        // keep last verdict briefly unless Quiet Study Mode is enabled and we have at least one piece of text.
         if (channelName.isBlank() && videoTitle.isBlank()) {
             return lastYtVerdict == ChannelVerdict.PRODUCTIVE
         }
@@ -261,37 +445,39 @@ class StillAccessibilityService : AccessibilityService() {
         )
         lastYtVerdict = classification.verdict
 
-        // Persist today's productive vs unproductive YouTube watch time
+        // Persist today's productive vs unproductive YouTube watch time & last detected channel
         val now = System.currentTimeMillis()
         val ytPrefs = getSharedPreferences("still_yt_stats", Context.MODE_PRIVATE)
         val day = todayKey()
+        val detectedLabel = channelName.ifBlank { videoTitle.take(36) }
+        val editor = ytPrefs.edit()
+            .putString("last_channel", detectedLabel)
+            .putString("last_verdict", classification.verdict.name)
+
         if (lastYtTrackMs in 1 until now) {
             val deltaSec = ((now - lastYtTrackMs) / 1000L).coerceIn(0L, 15L)
             if (deltaSec > 0L) {
-                val statKey = if (classification.verdict == ChannelVerdict.PRODUCTIVE) {
-                    "prod_sec_$day"
-                } else if (classification.verdict == ChannelVerdict.UNPRODUCTIVE) {
-                    "unprod_sec_$day"
-                } else {
-                    null
+                val statKey = when (classification.verdict) {
+                    ChannelVerdict.PRODUCTIVE -> "prod_sec_$day"
+                    ChannelVerdict.UNPRODUCTIVE -> "unprod_sec_$day"
+                    ChannelVerdict.NEUTRAL -> null
                 }
                 if (statKey != null) {
-                    ytPrefs.edit()
-                        .putLong(statKey, ytPrefs.getLong(statKey, 0L) + deltaSec)
-                        .putString("last_channel", channelName.ifBlank { videoTitle.take(36) })
-                        .putString("last_verdict", classification.verdict.name)
-                        .apply()
+                    editor.putLong(statKey, ytPrefs.getLong(statKey, 0L) + deltaSec)
                 }
             }
         }
+        editor.apply()
         lastYtTrackMs = now
 
-        val inspectionKey = "$channelName|$videoTitle"
+        val inspectionKey = "${channelName.lowercase()}|${videoTitle.take(32).lowercase()}"
         val snoozedUntil = snoozedKeysUntilMs[inspectionKey] ?: 0L
         if (now < snoozedUntil) {
             cancelPendingYtIntervention()
             return classification.verdict == ChannelVerdict.PRODUCTIVE
         }
+
+        val triggerDelayMs = if (cfg.quietStudyMode || cfg.focusSessionActive) 1500L else 2500L
 
         when (classification.verdict) {
             ChannelVerdict.PRODUCTIVE -> {
@@ -307,21 +493,25 @@ class StillAccessibilityService : AccessibilityService() {
                         videoTitle = videoTitle,
                         reason = classification.reason,
                         inspectionKey = inspectionKey,
-                        gentleBannerOnly = cfg.gentleBannerOnly
+                        gentleBannerOnly = cfg.gentleBannerOnly,
+                        delayMs = triggerDelayMs
                     )
                 }
                 return false
             }
             ChannelVerdict.NEUTRAL -> {
-                if ((cfg.quietStudyMode || cfg.focusSessionActive) && inspectionKey != lastYtKey) {
-                    lastYtKey = inspectionKey
-                    scheduleQuietYouTubeIntervention(
-                        channelName = channelName,
-                        videoTitle = videoTitle,
-                        reason = "Quiet Study Mode only allows educational channels",
-                        inspectionKey = inspectionKey,
-                        gentleBannerOnly = cfg.gentleBannerOnly
-                    )
+                if (cfg.quietStudyMode || cfg.focusSessionActive) {
+                    if (inspectionKey != lastYtKey) {
+                        lastYtKey = inspectionKey
+                        scheduleQuietYouTubeIntervention(
+                            channelName = channelName,
+                            videoTitle = videoTitle,
+                            reason = "Quiet Study Mode only allows educational channels",
+                            inspectionKey = inspectionKey,
+                            gentleBannerOnly = cfg.gentleBannerOnly,
+                            delayMs = 1500L
+                        )
+                    }
                 } else {
                     cancelPendingYtIntervention()
                 }
@@ -335,11 +525,13 @@ class StillAccessibilityService : AccessibilityService() {
         videoTitle: String,
         reason: String,
         inspectionKey: String,
-        gentleBannerOnly: Boolean
+        gentleBannerOnly: Boolean,
+        delayMs: Long
     ) {
         cancelPendingYtIntervention()
         val runnable = Runnable {
-            val label = channelName.ifBlank { videoTitle.take(32).ifBlank { "This YouTube video" } }
+            pendingYtRunnable = null
+            val label = channelName.ifBlank { videoTitle.take(36).ifBlank { "Unclassified YouTube Video" } }
             if (gentleBannerOnly) {
                 showFloatingBanner(
                     "Quiet Focus Nudge",
@@ -356,8 +548,7 @@ class StillAccessibilityService : AccessibilityService() {
             }
         }
         pendingYtRunnable = runnable
-        // 3-second quiet grace delay so accidental taps aren't interrupted
-        mainHandler.postDelayed(runnable, 3000L)
+        mainHandler.postDelayed(runnable, delayMs)
     }
 
     private fun cancelPendingYtIntervention() {
@@ -374,7 +565,6 @@ class StillAccessibilityService : AccessibilityService() {
         existing.add(clean)
         ytPrefs.edit().putStringSet("native_whitelist", existing).apply()
 
-        // Also update state_v1 JSON directly so WebView UI sees it immediately
         val prefs = getSharedPreferences("still_app_state", Context.MODE_PRIVATE)
         val raw = prefs.getString("state_v1", "") ?: ""
         if (raw.isNotBlank()) {
@@ -570,21 +760,21 @@ class StillAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun checkShortFormFeed(pkg: String, shortsMap: Map<String, ShortRule>): Boolean {
-        val ruleId = when (pkg) {
-            PKG_YOUTUBE -> "yt_shorts"
-            PKG_INSTAGRAM -> "ig_reels"
-            PKG_SNAPCHAT -> "snap_spot"
+    private fun checkShortFormFeed(pkg: String, isYt: Boolean, shortsMap: Map<String, ShortRule>): Boolean {
+        val ruleId = when {
+            isYt -> "yt_shorts"
+            pkg == PKG_INSTAGRAM -> "ig_reels"
+            pkg == PKG_SNAPCHAT -> "snap_spot"
             else -> return false
         }
         val rule = shortsMap[ruleId] ?: return false
         if (!rule.enabled) return false
 
         val root = rootInActiveWindow ?: return false
-        val inShortFeed = when (pkg) {
-            PKG_YOUTUBE -> hasAnyViewId(root, YT_SHORTS_IDS)
-            PKG_INSTAGRAM -> hasAnyViewId(root, IG_REELS_IDS)
-            PKG_SNAPCHAT -> hasAnyViewId(root, SNAP_SPOTLIGHT_IDS)
+        val inShortFeed = when {
+            isYt -> hasAnyViewIdSuffix(root, pkg, YT_SHORTS_ID_SUFFIXES)
+            pkg == PKG_INSTAGRAM -> hasAnyViewId(root, IG_REELS_IDS)
+            pkg == PKG_SNAPCHAT -> hasAnyViewId(root, SNAP_SPOTLIGHT_IDS)
             else -> false
         }
         if (!inShortFeed) return false
@@ -616,17 +806,17 @@ class StillAccessibilityService : AccessibilityService() {
         cancelPendingYtIntervention()
         performGlobalAction(GLOBAL_ACTION_BACK)
 
-        val feedLabel = when (pkg) {
-            PKG_YOUTUBE -> "YouTube Shorts"
-            PKG_INSTAGRAM -> "Instagram Reels"
+        val feedLabel = when {
+            isYt -> "YouTube Shorts"
+            pkg == PKG_INSTAGRAM -> "Instagram Reels"
             else -> "Snapchat Spotlight"
         }
         showFloatingBanner("$feedLabel Blocked", "Returned to main feed · Stay present", "#34D399")
         return true
     }
 
-    private fun enforceAppLimit(rule: LimitRule) {
-        val usedMin = UsageStatsHelper.getTodayAppMinutes(this, rule.packageName)
+    private fun enforceAppLimit(rule: LimitRule, actualPkg: String) {
+        val usedMin = UsageStatsHelper.getTodayAppMinutes(this, actualPkg)
         if (usedMin >= rule.limitMin) {
             val lockIntent = Intent(this, LockOverlayActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -641,8 +831,8 @@ class StillAccessibilityService : AccessibilityService() {
 
         val pct = (usedMin * 100) / rule.limitMin
         val today = todayKey()
-        if (pct >= 80 && warnedDateByPkg[rule.packageName] != today) {
-            warnedDateByPkg[rule.packageName] = today
+        if (pct >= 80 && warnedDateByPkg[actualPkg] != today) {
+            warnedDateByPkg[actualPkg] = today
             val rem = (rule.limitMin - usedMin).coerceAtLeast(1)
             showFloatingBanner(
                 "80% Daily Limit Reached",

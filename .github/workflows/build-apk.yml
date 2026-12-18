@@ -1,4 +1,4 @@
-name: Build Still v1.2 APK
+name: Build Still v1.3 APK
 
 on:
   push:
@@ -26,9 +26,9 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace
 
-      - name: Upload Still v1.2 APK
+      - name: Upload Still v1.3 APK
         uses: actions/upload-artifact@v7
         with:
-          name: Still-v1.2-APK
+          name: Still-v1.3-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           archive: false

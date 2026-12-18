@@ -31,8 +31,12 @@ object YouTubeChannelClassifier {
         "gossip", "funny", "comedy", "shorts", "edits", "sigma", "troll",
         "unboxing", "challenge", "try not to laugh", "trailer", "clip",
         "podcast clips", "celebrity", "rank push", "clutch", "montage",
-        "livestream", "gaming", "standup", "stand-up", "skit", "parody"
+        "livestream", "gaming", "standup", "stand-up", "skit", "parody",
+        "anime", "amv", "episode", "manga", "oshi no ko", "b-komachi", "ichigo"
     )
+
+    private fun normalizeHandle(s: String): String =
+        s.trim().lowercase().removePrefix("@").trim()
 
     fun classify(
         channelName: String,
@@ -40,15 +44,27 @@ object YouTubeChannelClassifier {
         whitelist: Set<String>,
         blacklist: Set<String>
     ): ChannelClassification {
-        val ch = channelName.trim().lowercase()
+        val chRaw = channelName.trim().lowercase()
+        val chNorm = normalizeHandle(channelName)
         val title = videoTitle.trim().lowercase()
-        val combined = "$ch $title".trim()
+        val combined = "$chRaw $title".trim()
 
-        if (ch.isNotEmpty() && whitelist.any { it.isNotBlank() && ch.contains(it.trim().lowercase()) }) {
+        if (whitelist.any { entry ->
+                val norm = normalizeHandle(entry)
+                norm.isNotEmpty() && (
+                    (chNorm.isNotEmpty() && chNorm.contains(norm)) ||
+                        (chNorm.isEmpty() && title.contains(norm))
+                    )
+            }
+        ) {
             return ChannelClassification(ChannelVerdict.PRODUCTIVE, "Whitelisted study channel")
         }
 
-        if (ch.isNotEmpty() && blacklist.any { it.isNotBlank() && ch.contains(it.trim().lowercase()) }) {
+        if (blacklist.any { entry ->
+                val norm = normalizeHandle(entry)
+                norm.isNotEmpty() && chNorm.isNotEmpty() && chNorm.contains(norm)
+            }
+        ) {
             return ChannelClassification(ChannelVerdict.UNPRODUCTIVE, "Blocked channel")
         }
 

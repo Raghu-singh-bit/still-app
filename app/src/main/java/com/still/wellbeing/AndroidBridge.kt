@@ -51,7 +51,7 @@ class AndroidBridge(
     fun isAndroidApp(): Boolean = true
 
     @JavascriptInterface
-    fun getAppVersion(): String = "1.2"
+    fun getAppVersion(): String = "1.3"
 
     @JavascriptInterface
     fun hasUsagePermission(): Boolean = UsageStatsHelper.hasUsageStatsPermission(activity)
