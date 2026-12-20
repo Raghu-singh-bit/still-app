@@ -51,7 +51,7 @@ class AndroidBridge(
     fun isAndroidApp(): Boolean = true
 
     @JavascriptInterface
-    fun getAppVersion(): String = "1.3"
+    fun getAppVersion(): String = "1.5"
 
     @JavascriptInterface
     fun hasUsagePermission(): Boolean = UsageStatsHelper.hasUsageStatsPermission(activity)
@@ -99,6 +99,21 @@ class AndroidBridge(
     }
 
     @JavascriptInterface
+    fun removeNativeWhitelistedChannel(channel: String) {
+        val clean = channel.trim()
+        if (clean.isEmpty()) return
+        val existing = ytPrefs.getStringSet("native_whitelist", emptySet()) ?: emptySet()
+        if (existing.isEmpty()) return
+        val updated = HashSet<String>()
+        for (item in existing) {
+            if (!item.trim().equals(clean, ignoreCase = true)) {
+                updated.add(item)
+            }
+        }
+        ytPrefs.edit().putStringSet("native_whitelist", updated).apply()
+    }
+
+    @JavascriptInterface
     fun openPermissionSettings(permId: String) {
         activity.runOnUiThread {
             val intent = when (permId) {
@@ -108,17 +123,23 @@ class AndroidBridge(
                     Uri.parse("package:${activity.packageName}")
                 )
                 "a11y" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                "battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                "battery" -> Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:${activity.packageName}")
+                )
                 else -> Intent(Settings.ACTION_SETTINGS)
             }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
                 activity.startActivity(intent)
             } catch (_: Exception) {
+                val fallback = if (permId == "battery") {
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                } else {
+                    Intent(Settings.ACTION_SETTINGS)
+                }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 try {
-                    activity.startActivity(
-                        Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
+                    activity.startActivity(fallback)
                 } catch (_: Exception) {
                 }
             }
@@ -163,6 +184,32 @@ class AndroidBridge(
     @JavascriptInterface
     fun saveAppState(json: String) {
         prefs.edit().putString("state_v1", json).apply()
+        // Keep native_whitelist in sync with JS whitelist so removed channels never return
+        val existingNative = ytPrefs.getStringSet("native_whitelist", null)
+        if (!existingNative.isNullOrEmpty()) {
+            try {
+                val root = JSONObject(json)
+                val ytObj = root.optJSONObject("smartYouTube")
+                val wlArr = ytObj?.optJSONArray("whitelist")
+                if (wlArr != null) {
+                    val allowedLower = HashSet<String>(wlArr.length())
+                    for (i in 0 until wlArr.length()) {
+                        val s = wlArr.optString(i, "").trim().lowercase()
+                        if (s.isNotEmpty()) allowedLower.add(s)
+                    }
+                    val filtered = HashSet<String>()
+                    for (item in existingNative) {
+                        if (item.trim().lowercase() in allowedLower) {
+                            filtered.add(item)
+                        }
+                    }
+                    if (filtered.size != existingNative.size) {
+                        ytPrefs.edit().putStringSet("native_whitelist", filtered).apply()
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     @JavascriptInterface

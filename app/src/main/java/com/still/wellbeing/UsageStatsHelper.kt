@@ -297,6 +297,18 @@ object UsageStatsHelper {
             val event = UsageEvents.Event()
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
+                // Close all foreground sessions when the screen turns off so locked time is never counted
+                if (event.eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE) {
+                    for ((openPkg, started) in activeStart) {
+                        val openMeta = appMap[openPkg] ?: continue
+                        if (event.timeStamp >= started) {
+                            recordSession(openMeta, started, event.timeStamp)
+                        }
+                    }
+                    activeStart.clear()
+                    continue
+                }
+
                 val pkg = event.packageName ?: continue
                 val meta = appMap[pkg] ?: continue
 
@@ -427,6 +439,13 @@ object UsageStatsHelper {
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
+            if (event.eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE) {
+                if (activeStart > 0L && event.timeStamp >= activeStart) {
+                    totalMs += min(event.timeStamp - activeStart, MAX_SINGLE_SESSION_MS)
+                    activeStart = -1L
+                }
+                continue
+            }
             if (event.packageName != targetPackage) continue
             when (event.eventType) {
                 UsageEvents.Event.MOVE_TO_FOREGROUND -> activeStart = event.timeStamp

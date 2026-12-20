@@ -241,8 +241,18 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    override fun onPause() {
+        if (::webView.isInitialized) {
+            webView.onPause()
+        }
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (::webView.isInitialized) {
+            webView.onResume()
+        }
         if (isFirstResume) {
             isFirstResume = false
             return
